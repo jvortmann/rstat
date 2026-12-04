@@ -43,12 +43,15 @@ impl<'a> Folder<'a> {
     }
 }
 
-/// Asks the adapters in their order, the most specific first, and uses the first that applies.
+/// Walks up from `start`. In each folder, it asks the adapters in their order,
+/// the most specific first, and uses the first that applies.
 pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>, Error> {
-    let folder = Folder::new(start);
-    for adapter in adapters {
-        if adapter.applies(&folder)? {
-            return adapter.status(&folder).map(Some);
+    for path in start.ancestors() {
+        let folder = Folder::new(path);
+        for adapter in adapters {
+            if adapter.applies(&folder)? {
+                return adapter.status(&folder).map(Some);
+            }
         }
     }
     Ok(None)

@@ -27,6 +27,18 @@ fn a_repository_with_one_commit_reports_its_kind_and_branch() {
 }
 
 #[test]
+fn a_subfolder_reports_the_repository_that_holds_it() {
+    let repo = Repo::init("topic").commit("README");
+    let subfolder = repo.path().join("docs/notes");
+    std::fs::create_dir_all(&subfolder).unwrap();
+
+    assert_eq!(
+        status_json(&subfolder),
+        json!({ "version": 1, "vcs": "git", "branch": "topic" })
+    );
+}
+
+#[test]
 fn a_folder_outside_any_repository_gives_no_output() {
     let folder = tempfile::tempdir().unwrap();
 
