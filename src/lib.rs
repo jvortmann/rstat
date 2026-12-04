@@ -3,6 +3,7 @@
 mod adapters;
 mod detect;
 mod error;
+mod git;
 pub mod model;
 pub mod render;
 
