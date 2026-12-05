@@ -2,6 +2,66 @@
 
 use std::fmt;
 
+/// The codes that the shell writes as zero width before or after a part of the prompt
+/// line. An empty paint prints nothing.
+pub type Paint = Vec<Code>;
+
+/// The paints of the prompt line, one for each part and each mark.
+#[derive(Debug, Clone)]
+pub struct Style {
+    /// Ends each part, and stands on each side of each bracket.
+    pub reset: Paint,
+    pub branch: Paint,
+    pub detached: Paint,
+    pub ahead: Paint,
+    pub behind: Paint,
+    pub conflict: Paint,
+    pub deleted: Paint,
+    pub untracked: Paint,
+    pub changed: Paint,
+    pub staged: Paint,
+}
+
+impl Default for Style {
+    /// The colors of the dots `colors` file, as `gitstatus.zsh` uses them.
+    fn default() -> Self {
+        Style {
+            reset: vec![Code::Reset],
+            branch: vec![Code::Reset, Code::Bold],
+            detached: vec![Code::Color(3)],
+            ahead: vec![Code::Color(6)],
+            behind: vec![Code::Color(1)],
+            conflict: vec![Code::Color(1)],
+            deleted: vec![Code::Color(1)],
+            untracked: vec![Code::Color(4)],
+            changed: vec![Code::Color(3)],
+            staged: vec![Code::Color(2)],
+        }
+    }
+}
+
+impl Style {
+    /// The same style with an empty paint for each part.
+    pub fn without_color(mut self) -> Self {
+        let paints = [
+            &mut self.reset,
+            &mut self.branch,
+            &mut self.detached,
+            &mut self.ahead,
+            &mut self.behind,
+            &mut self.conflict,
+            &mut self.deleted,
+            &mut self.untracked,
+            &mut self.changed,
+            &mut self.staged,
+        ];
+        for paint in paints {
+            paint.clear();
+        }
+        self
+    }
+}
+
 /// One terminal attribute. It prints the bytes of `TERM=xterm-256color`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Code {
