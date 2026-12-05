@@ -43,7 +43,8 @@ pub struct Upstream {
 /// The kinds of change in the files. Each one is `true` when at least one file has it.
 #[derive(Debug, Default, Serialize)]
 pub struct Changes {
-    /// A file that both sides changed in a merge.
+    /// A file that both sides changed in a merge (`UU`). Decision record 0003 says
+    /// which flags the other kinds of conflict set.
     pub conflict: bool,
     /// A deletion of a file that you did not stage.
     pub deleted: bool,

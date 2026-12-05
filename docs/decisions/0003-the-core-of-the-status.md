@@ -53,5 +53,7 @@ repository. The spec is the zsh prompt of the user: `git_prompt_string` in
   flags: `UD` sets `deleted`, `AA` sets `staged`, and `UA` sets no flag. The
   port keeps these rules so that the prompt does not change. A later change
   can set `conflict` for each kind, and the prompt then changes with it.
+- When the reflog of HEAD has no checkout entry, the prompt shows the short id
+  of HEAD. Today it shows `no branch` there.
 - A consumer reads `detached` when `branch` is absent.
 - The JSON only adds fields, so `version` stays 1.
