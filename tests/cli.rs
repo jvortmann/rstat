@@ -229,6 +229,18 @@ fn a_detached_head_at_a_remote_branch_shows_the_remote_branch() {
 }
 
 #[test]
+fn a_detached_head_at_a_branch_shows_the_full_ref_as_git_does() {
+    let repo = started();
+    repo.git(&["branch", "side"]);
+    repo.git(&["switch", "--quiet", "--detach", "side"]);
+
+    assert_eq!(
+        head_of(&repo),
+        json!({ "detached": { "at": "refs/heads/side" } })
+    );
+}
+
+#[test]
 fn a_detached_head_with_no_checkout_in_the_reflog_shows_its_commit() {
     let repo = started();
     std::fs::remove_file(repo.path().join(".git/logs/HEAD")).unwrap();
