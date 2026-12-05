@@ -319,6 +319,39 @@ fn bare_rstat_in_a_clean_repository_prints_only_the_branch() {
 }
 
 #[test]
+fn bare_rstat_shows_a_detached_head_in_yellow() {
+    let repo = started();
+    repo.git(&["switch", "--quiet", "--detach", "HEAD~1"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+
+    rstat_in(repo.path()).assert().success().stdout(format!(
+        concat!(
+            "%{{%{{\x1b(B\x1b[m%}}%}}[%{{%{{\x1b(B\x1b[m%}}%}}",
+            "%{{%{{\x1b[33m%}}%}}HEAD detached at {}%{{%{{\x1b(B\x1b[m%}}%}}",
+            "%{{%{{\x1b(B\x1b[m%}}%}}]%{{%{{\x1b(B\x1b[m%}}%}}\n",
+        ),
+        commit
+    ));
+}
+
+#[test]
+fn bare_rstat_shows_where_a_detached_head_that_moved_on_came_from() {
+    let repo = started();
+    repo.git(&["switch", "--quiet", "--detach", "HEAD~1"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+    repo.git(&["commit", "--quiet", "--allow-empty", "--message", "Moved"]);
+
+    rstat_in(repo.path()).assert().success().stdout(format!(
+        concat!(
+            "%{{%{{\x1b(B\x1b[m%}}%}}[%{{%{{\x1b(B\x1b[m%}}%}}",
+            "%{{%{{\x1b[33m%}}%}}HEAD detached from {}%{{%{{\x1b(B\x1b[m%}}%}}",
+            "%{{%{{\x1b(B\x1b[m%}}%}}]%{{%{{\x1b(B\x1b[m%}}%}}\n",
+        ),
+        commit
+    ));
+}
+
+#[test]
 fn bare_rstat_before_the_first_commit_gives_no_output() {
     let repo = Repo::init("main");
 

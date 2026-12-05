@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::Status;
+use crate::model::Detached;
 
 /// The JSON form for programs. `version` is the version of this JSON schema.
 pub fn json(status: &Status) -> serde_json::Result<String> {
@@ -16,10 +17,20 @@ pub fn json(status: &Status) -> serde_json::Result<String> {
 }
 
 /// The short form for the zsh prompt: the branch in brackets, then the marks in brackets.
-/// For a branch, it prints the text and codes of `git_prompt_string`.
+/// For a branch or a detached HEAD, it prints the text and codes of `git_prompt_string`.
+/// Record 0004 names the cases that differ.
 pub fn prompt(status: &Status) -> String {
     let colors = &ZSH;
-    let branch = colors.paint(colors.bold, status.branch.as_deref().unwrap_or_default());
+    let branch = match &status.detached {
+        Some(detached) => {
+            let (word, name) = match detached {
+                Detached::At(name) => ("at", name),
+                Detached::From(name) => ("from", name),
+            };
+            colors.paint(colors.yellow, &format!("HEAD detached {word} {name}"))
+        }
+        None => colors.paint(colors.bold, status.branch.as_deref().unwrap_or_default()),
+    };
 
     let mut marks = String::new();
     if let Some(upstream) = &status.upstream {
