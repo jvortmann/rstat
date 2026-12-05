@@ -50,9 +50,31 @@ fn a_folder_outside_any_repository_gives_no_output() {
         .stderr("");
 }
 
+#[test]
+fn bare_rstat_prints_the_status_as_json() {
+    let repo = Repo::init("main").commit("README");
+
+    assert_eq!(json_from(repo.path(), &[]), status_json(repo.path()));
+}
+
+#[test]
+fn the_status_command_prints_json_without_the_json_flag() {
+    let repo = Repo::init("main").commit("README");
+
+    assert_eq!(
+        json_from(repo.path(), &["status"]),
+        status_json(repo.path())
+    );
+}
+
 /// Runs `rstat status --json` in `dir` and reads its output.
 fn status_json(dir: &Path) -> serde_json::Value {
-    let output = rstat_in(dir).args(["status", "--json"]).assert().success();
+    json_from(dir, &["status", "--json"])
+}
+
+/// Runs `rstat` with `args` in `dir` and reads its JSON output.
+fn json_from(dir: &Path, args: &[&str]) -> serde_json::Value {
+    let output = rstat_in(dir).args(args).assert().success();
     let stdout = &output.get_output().stdout;
     serde_json::from_slice(stdout).unwrap_or_else(|error| {
         panic!(
