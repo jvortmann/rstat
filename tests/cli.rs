@@ -128,6 +128,28 @@ fn a_conflict_where_both_sides_added_the_file_sets_the_staged_flag() {
 }
 
 #[test]
+fn commits_ahead_of_the_upstream_show_in_the_upstream_counts() {
+    let repo = started().track_upstream();
+    repo.git(&["commit", "--quiet", "--allow-empty", "--message", "Ahead"]);
+
+    assert_eq!(
+        status_json(repo.path())["upstream"],
+        json!({ "ahead": 1, "behind": 0 })
+    );
+}
+
+#[test]
+fn commits_behind_the_upstream_show_in_the_upstream_counts() {
+    let repo = started().track_upstream();
+    repo.push_from_another_clone();
+
+    assert_eq!(
+        status_json(repo.path())["upstream"],
+        json!({ "ahead": 0, "behind": 1 })
+    );
+}
+
+#[test]
 fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 

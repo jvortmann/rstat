@@ -17,6 +17,7 @@ impl Adapter for Git {
         Ok(Status {
             vcs: Vcs::Git,
             branch: repo.branch()?,
+            upstream: repo.upstream()?,
             changes: repo.changes()?,
         })
     }

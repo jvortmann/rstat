@@ -9,6 +9,8 @@ use tempfile::TempDir;
 /// A git repository in a temporary folder, deleted when it goes out of scope.
 pub struct Repo {
     dir: TempDir,
+    /// The bare repository `origin`, when the repository has one.
+    origin: Option<TempDir>,
 }
 
 impl Repo {
@@ -16,9 +18,48 @@ impl Repo {
     pub fn init(branch: &str) -> Self {
         let repo = Repo {
             dir: TempDir::new().unwrap(),
+            origin: None,
         };
         repo.git(&["init", "--quiet", "-b", branch]);
         repo
+    }
+
+    /// Adds a bare repository as `origin`, and pushes the branch to it as its upstream.
+    pub fn track_upstream(mut self) -> Self {
+        let origin = TempDir::new().unwrap();
+        let url = origin.path().to_str().unwrap();
+        self.git(&["init", "--quiet", "--bare", url]);
+        self.git(&["remote", "add", "origin", url]);
+        self.git(&["push", "--quiet", "--set-upstream", "origin", "HEAD"]);
+        // A clone of `origin` then checks out the same branch.
+        let head = self.run_git(&["symbolic-ref", "HEAD"]).stdout;
+        let head = String::from_utf8(head).unwrap();
+        self.git(&["--git-dir", url, "symbolic-ref", "HEAD", head.trim()]);
+        self.origin = Some(origin);
+        self
+    }
+
+    /// Pushes one more commit to `origin` from another clone, then fetches it.
+    pub fn push_from_another_clone(&self) {
+        let origin = self.origin.as_ref().expect("track_upstream first");
+        let other = Repo {
+            dir: TempDir::new().unwrap(),
+            origin: None,
+        };
+        let (url, path) = (
+            origin.path().to_str().unwrap(),
+            other.path().to_str().unwrap(),
+        );
+        other.git(&["clone", "--quiet", url, path]);
+        other.git(&[
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "--message",
+            "Elsewhere",
+        ]);
+        other.git(&["push", "--quiet"]);
+        self.git(&["fetch", "--quiet"]);
     }
 
     /// Writes `file` and commits it.

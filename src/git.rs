@@ -6,7 +6,7 @@ use std::path::Path;
 use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
 use gix::status::{Item, index_worktree};
 
-use crate::model::Changes;
+use crate::model::{Changes, Upstream};
 
 /// An error from `gix`.
 #[derive(Debug, thiserror::Error)]
@@ -37,6 +37,28 @@ impl Repo {
             .map(|name| name.shorten().to_string()))
     }
 
+    /// The counts of the branch against its upstream, or `None` when it has no upstream.
+    pub fn upstream(&self) -> Result<Option<Upstream>, Error> {
+        let Some(branch) = self.repo.head_name()? else {
+            return Ok(None);
+        };
+        let Some(tracking) = self
+            .repo
+            .branch_remote_tracking_ref_name(branch.as_ref(), gix::remote::Direction::Fetch)
+        else {
+            return Ok(None);
+        };
+        let Some(mut upstream) = self.repo.try_find_reference(tracking?.as_ref())? else {
+            return Ok(None);
+        };
+        let upstream = upstream.peel_to_id()?.detach();
+        let local = self.repo.head_id()?.detach();
+        Ok(Some(Upstream {
+            ahead: self.commits_only_in(local, upstream)?,
+            behind: self.commits_only_in(upstream, local)?,
+        }))
+    }
+
     /// The kinds of change in the files of the worktree and the index.
     pub fn changes(&self) -> Result<Changes, Error> {
         let mut changes = Changes::default();
@@ -48,6 +70,16 @@ impl Repo {
             }
         }
         Ok(changes)
+    }
+
+    /// The number of commits that `tip` reaches and `base` does not reach.
+    fn commits_only_in(&self, tip: gix::ObjectId, base: gix::ObjectId) -> Result<usize, Error> {
+        let mut count = 0;
+        for commit in self.repo.rev_walk([tip]).with_hidden([base]).all()? {
+            commit?;
+            count += 1;
+        }
+        Ok(count)
     }
 }
 

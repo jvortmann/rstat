@@ -11,8 +11,20 @@ pub struct Status {
     /// The branch (or bookmark) that is checked out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// The commits ahead of and behind the upstream of the branch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub upstream: Option<Upstream>,
     /// The kinds of change in the files.
     pub changes: Changes,
+}
+
+/// The counts of commits against the upstream, as of the last fetch.
+#[derive(Debug, Serialize)]
+pub struct Upstream {
+    /// The commits on the branch that the upstream does not have.
+    pub ahead: usize,
+    /// The commits on the upstream that the branch does not have.
+    pub behind: usize,
 }
 
 /// The kinds of change in the files. Each one is `true` when at least one file has it.
