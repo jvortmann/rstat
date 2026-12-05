@@ -288,10 +288,45 @@ fn rstat_starts_no_git_process() {
 }
 
 #[test]
-fn bare_rstat_prints_the_status_as_json() {
-    let repo = Repo::init("main").commit("README");
+fn bare_rstat_prints_each_mark_with_the_colors_of_the_zsh_prompt() {
+    let repo = with_each_change();
 
-    assert_eq!(json_from(repo.path(), &[]), status_json(repo.path()));
+    rstat_in(repo.path()).assert().success().stdout(concat!(
+        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[36m%}%}↑1%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[31m%}%}↓1%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[31m%}%}Ϟ%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[31m%}%}•%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[34m%}%}•%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[33m%}%}•%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[32m%}%}•%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+    ));
+}
+
+#[test]
+fn bare_rstat_in_a_clean_repository_prints_only_the_branch() {
+    let repo = started();
+
+    rstat_in(repo.path()).assert().success().stdout(concat!(
+        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+    ));
+}
+
+#[test]
+fn bare_rstat_before_the_first_commit_gives_no_output() {
+    let repo = Repo::init("main");
+
+    rstat_in(repo.path())
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("");
 }
 
 #[test]
@@ -319,6 +354,24 @@ fn the_status_command_prints_json_without_the_json_flag() {
 /// with the files `kept.txt` and `gone.txt` in its commits.
 fn started() -> Repo {
     Repo::init("main").commit("kept.txt").commit("gone.txt")
+}
+
+/// A repository with one change of each kind: one commit ahead of the upstream,
+/// one behind, a conflict, and a deleted, an untracked, a changed and a staged file.
+fn with_each_change() -> Repo {
+    let repo = started().commit("changed.txt").track_upstream();
+    repo.push_from_another_clone();
+    conflict_after(
+        &repo,
+        |side| side.write("kept.txt", "side\n"),
+        |main| main.write("kept.txt", "main\n"),
+    );
+    repo.remove("gone.txt");
+    repo.write("new.txt", "new\n");
+    repo.write("changed.txt", "changed\n");
+    repo.write("staged.txt", "staged\n");
+    repo.git(&["add", "staged.txt"]);
+    repo
 }
 
 /// Commits `on_side` on the branch `side` and `on_main` on `main`.

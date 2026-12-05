@@ -20,10 +20,19 @@ enum Command {
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    // Bare `rstat` runs `status`. JSON is the only output form of `status` now.
-    match cli.command.unwrap_or(Command::Status { json: true }) {
-        Command::Status { .. } => print_status(),
+    // Bare `rstat` prints the prompt line. JSON is the only output form of `status` now.
+    match cli.command {
+        None => print_prompt(),
+        Some(Command::Status { .. }) => print_status(),
     }
+}
+
+fn print_prompt() -> anyhow::Result<()> {
+    let folder = std::env::current_dir()?;
+    if let Some(status) = rstat::status(&folder)? {
+        println!("{}", rstat::render::prompt(&status));
+    }
+    Ok(())
 }
 
 fn print_status() -> anyhow::Result<()> {

@@ -14,3 +14,73 @@ pub fn json(status: &Status) -> serde_json::Result<String> {
     }
     serde_json::to_string(&Json { version: 1, status })
 }
+
+/// The short form for the zsh prompt: the branch in brackets, then the marks in brackets.
+/// For a branch, it prints the text and codes of `git_prompt_string`.
+pub fn prompt(status: &Status) -> String {
+    let colors = &ZSH;
+    let branch = colors.paint(colors.bold, status.branch.as_deref().unwrap_or_default());
+
+    let mut marks = String::new();
+    if let Some(upstream) = &status.upstream {
+        if upstream.ahead > 0 {
+            marks += &colors.paint(colors.cyan, &format!("↑{}", upstream.ahead));
+        }
+        if upstream.behind > 0 {
+            marks += &colors.paint(colors.red, &format!("↓{}", upstream.behind));
+        }
+    }
+    let changes = &status.changes;
+    let flags = [
+        (changes.conflict, colors.red, "Ϟ"),
+        (changes.deleted, colors.red, "•"),
+        (changes.untracked, colors.blue, "•"),
+        (changes.changed, colors.yellow, "•"),
+        (changes.staged, colors.green, "•"),
+    ];
+    for (set, color, mark) in flags {
+        if set {
+            marks += &colors.paint(color, mark);
+        }
+    }
+
+    let mut line = colors.bracket(&branch);
+    if !marks.is_empty() {
+        line += &colors.bracket(&marks);
+    }
+    line
+}
+
+/// The codes that wrap each part of the prompt line.
+struct Colors {
+    reset: &'static str,
+    bold: &'static str,
+    red: &'static str,
+    green: &'static str,
+    yellow: &'static str,
+    blue: &'static str,
+    cyan: &'static str,
+}
+
+impl Colors {
+    fn paint(&self, color: &str, text: &str) -> String {
+        format!("{color}{text}{}", self.reset)
+    }
+
+    fn bracket(&self, text: &str) -> String {
+        let reset = self.reset;
+        format!("{reset}[{reset}{text}{reset}]{reset}")
+    }
+}
+
+/// The codes of the zsh prompt for `TERM=xterm-256color`. Decision record 0004 says why
+/// each code has two `%{...%}` around it.
+const ZSH: Colors = Colors {
+    reset: "%{%{\x1b(B\x1b[m%}%}",
+    bold: "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}",
+    red: "%{%{\x1b[31m%}%}",
+    green: "%{%{\x1b[32m%}%}",
+    yellow: "%{%{\x1b[33m%}%}",
+    blue: "%{%{\x1b[34m%}%}",
+    cyan: "%{%{\x1b[36m%}%}",
+};
