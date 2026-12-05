@@ -6,12 +6,16 @@ use std::path::Path;
 use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
 use gix::status::{Item, index_worktree};
 
-use crate::model::{Changes, Upstream};
+use crate::model::{Changes, Detached, Upstream};
 
-/// An error from `gix`.
+/// An error that stops a read of the repository.
 #[derive(Debug, thiserror::Error)]
-#[error(transparent)]
-pub struct Error(#[from] gix::Error);
+pub enum Error {
+    #[error(transparent)]
+    Gix(#[from] gix::Error),
+    #[error("cannot read the reflog of HEAD")]
+    Reflog(#[from] std::io::Error),
+}
 
 /// An open git repository.
 pub struct Repo {
@@ -35,6 +39,20 @@ impl Repo {
             .repo
             .head_name()?
             .map(|name| name.shorten().to_string()))
+    }
+
+    /// Where HEAD is, when it points at a commit and not at a branch. This ports the function
+    /// `wt_status_get_detached_from` in `wt-status.c` of git.
+    pub fn detached(&self) -> Result<Detached, Error> {
+        let Some((target, commit)) = self.last_checkout()? else {
+            return Ok(Detached::At(self.repo.head_id()?.shorten()?.to_string()));
+        };
+        let name = self.checkout_name(&target, commit)?;
+        if self.repo.head_id()? == commit {
+            Ok(Detached::At(name))
+        } else {
+            Ok(Detached::From(name))
+        }
     }
 
     /// The counts of the branch against its upstream, or `None` when it has no upstream.
@@ -70,6 +88,46 @@ impl Repo {
             }
         }
         Ok(changes)
+    }
+
+    /// The target and the new commit of the newest `checkout: moving from A to B`
+    /// entry in the reflog of HEAD.
+    fn last_checkout(&self) -> Result<Option<(String, gix::ObjectId)>, Error> {
+        let head = self.repo.find_reference("HEAD")?;
+        let mut log = head.log_iter();
+        let Some(entries) = log.rev()? else {
+            return Ok(None);
+        };
+        for entry in entries {
+            let entry = entry?;
+            let message = entry.message.to_string();
+            if let Some((_, target)) = message
+                .strip_prefix("checkout: moving from ")
+                .and_then(|rest| rest.split_once(" to "))
+            {
+                return Ok(Some((target.to_string(), entry.new_oid)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The name of a checkout of `target` at `commit`. When `target` is a ref that
+    /// points at `commit`, it is the short name of `target`. Otherwise it is the
+    /// short id of `commit`.
+    fn checkout_name(&self, target: &str, commit: gix::ObjectId) -> Result<String, Error> {
+        // A checkout of `HEAD` names no ref, so git gives the short id.
+        if target != "HEAD"
+            && let Ok(Some(mut reference)) = self.repo.try_find_reference(target)
+            && reference.peel_to_id()? == commit
+        {
+            let name = reference.name().as_bstr().to_string();
+            let short = name
+                .strip_prefix("refs/tags/")
+                .or_else(|| name.strip_prefix("refs/remotes/"))
+                .unwrap_or(&name);
+            return Ok(short.to_string());
+        }
+        Ok(self.repo.find_object(commit)?.id().shorten()?.to_string())
     }
 
     /// The number of commits that `tip` reaches and `base` does not reach.

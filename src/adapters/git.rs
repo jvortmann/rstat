@@ -14,9 +14,15 @@ impl Adapter for Git {
         let repo = folder
             .git()?
             .expect("detection calls status only after applies");
+        let branch = repo.branch()?;
+        let detached = match branch {
+            Some(_) => None,
+            None => Some(repo.detached()?),
+        };
         Ok(Status {
             vcs: Vcs::Git,
-            branch: repo.branch()?,
+            branch,
+            detached,
             upstream: repo.upstream()?,
             changes: repo.changes()?,
         })

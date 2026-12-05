@@ -150,6 +150,44 @@ fn commits_behind_the_upstream_show_in_the_upstream_counts() {
 }
 
 #[test]
+fn a_detached_head_shows_the_commit_it_is_at() {
+    let repo = started();
+    repo.git(&["switch", "--quiet", "--detach", "HEAD~1"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+
+    assert_eq!(head_of(&repo), json!({ "detached": { "at": commit } }));
+}
+
+#[test]
+fn a_detached_head_at_a_tag_shows_the_tag() {
+    let repo = started();
+    repo.git(&["tag", "v1"]);
+    repo.git(&["commit", "--quiet", "--allow-empty", "--message", "Next"]);
+    repo.git(&["switch", "--quiet", "--detach", "v1"]);
+
+    assert_eq!(head_of(&repo), json!({ "detached": { "at": "v1" } }));
+}
+
+#[test]
+fn a_detach_without_a_target_shows_the_commit() {
+    let repo = started();
+    repo.git(&["switch", "--quiet", "--detach"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+
+    assert_eq!(head_of(&repo), json!({ "detached": { "at": commit } }));
+}
+
+#[test]
+fn a_detached_head_that_moved_on_shows_where_it_came_from() {
+    let repo = started();
+    repo.git(&["switch", "--quiet", "--detach", "HEAD~1"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+    repo.git(&["commit", "--quiet", "--allow-empty", "--message", "Moved"]);
+
+    assert_eq!(head_of(&repo), json!({ "detached": { "from": commit } }));
+}
+
+#[test]
 fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 
@@ -194,6 +232,14 @@ fn changes(set: &[&str]) -> serde_json::Value {
         .map(|flag| (flag.to_string(), json!(set.contains(flag))))
         .collect::<serde_json::Map<_, _>>()
         .into()
+}
+
+/// The fields `branch` and `detached` of the JSON, when they are present.
+fn head_of(repo: &Repo) -> serde_json::Value {
+    let mut status = status_json(repo.path());
+    let status = status.as_object_mut().unwrap();
+    status.retain(|field, _| field == "branch" || field == "detached");
+    status.clone().into()
 }
 
 /// Runs `rstat status --json` in `dir` and reads its output.

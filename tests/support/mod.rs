@@ -93,6 +93,16 @@ impl Repo {
         );
     }
 
+    /// Runs git in the repository and returns its output without the end of line.
+    pub fn git_output(&self, args: &[&str]) -> String {
+        let output = self.run_git(args);
+        assert!(output.status.success(), "git {args:?} failed");
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .trim_end()
+            .to_string()
+    }
+
     /// Runs git in the repository and panics when it fails.
     pub fn git(&self, args: &[&str]) {
         let output = self.run_git(args);

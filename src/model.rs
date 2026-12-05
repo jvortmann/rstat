@@ -11,11 +11,24 @@ pub struct Status {
     /// The branch (or bookmark) that is checked out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// Where HEAD is when it points at a commit and not at a branch.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detached: Option<Detached>,
     /// The commits ahead of and behind the upstream of the branch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upstream: Option<Upstream>,
     /// The kinds of change in the files.
     pub changes: Changes,
+}
+
+/// Where a detached HEAD is, with the name of a commit.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Detached {
+    /// HEAD is at the commit of the last checkout.
+    At(String),
+    /// HEAD moved on from the commit of the last checkout.
+    From(String),
 }
 
 /// The counts of commits against the upstream, as of the last fetch.
