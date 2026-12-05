@@ -114,6 +114,15 @@ fn a_submodule_with_a_new_commit_sets_the_changed_flag() {
 }
 
 #[test]
+fn a_file_that_became_a_symlink_sets_the_changed_flag() {
+    let repo = started();
+    repo.remove("kept.txt");
+    std::os::unix::fs::symlink("gone.txt", repo.path().join("kept.txt")).unwrap();
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["changed"]));
+}
+
+#[test]
 fn a_staged_change_sets_the_staged_flag() {
     let repo = started();
     repo.write("kept.txt", "changed\n");
@@ -209,6 +218,34 @@ fn a_detach_without_a_target_shows_the_commit() {
 }
 
 #[test]
+fn a_detached_head_at_a_remote_branch_shows_the_remote_branch() {
+    let repo = started().track_upstream();
+    repo.git(&["switch", "--quiet", "--detach", "origin/main"]);
+
+    assert_eq!(
+        head_of(&repo),
+        json!({ "detached": { "at": "origin/main" } })
+    );
+}
+
+#[test]
+fn a_detached_head_with_no_checkout_in_the_reflog_shows_its_commit() {
+    let repo = started();
+    std::fs::remove_file(repo.path().join(".git/logs/HEAD")).unwrap();
+    repo.git(&[
+        "-c",
+        "core.logAllRefUpdates=false",
+        "switch",
+        "--quiet",
+        "--detach",
+        "HEAD~1",
+    ]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+
+    assert_eq!(head_of(&repo), json!({ "detached": { "at": commit } }));
+}
+
+#[test]
 fn a_detached_head_that_moved_on_shows_where_it_came_from() {
     let repo = started();
     repo.git(&["switch", "--quiet", "--detach", "HEAD~1"]);
@@ -255,6 +292,17 @@ fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 
     assert_eq!(json_from(repo.path(), &[]), status_json(repo.path()));
+}
+
+#[test]
+fn bare_rstat_outside_any_repository_gives_no_output() {
+    let folder = tempfile::tempdir().unwrap();
+
+    rstat_in(folder.path())
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("");
 }
 
 #[test]
