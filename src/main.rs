@@ -14,14 +14,18 @@ struct Cli {
     #[arg(long, global = true)]
     no_color: bool,
 
-    /// The shell that reads the prompt line.
-    #[arg(long, value_enum)]
+    /// The program that reads the prompt line. Without this option, `rstat` uses `ansi`
+    /// on a terminal, `zsh` when zsh started it, and `ansi` in the other cases. `status`
+    /// prints JSON, so the option has no effect there yet.
+    #[arg(long, value_enum, global = true)]
     shell: Option<ShellName>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
 enum ShellName {
+    /// Puts each color code between `%{` and `%}`, for the zsh `PROMPT`.
     Zsh,
+    /// Writes the color codes with no markers, for a terminal.
     Ansi,
 }
 
