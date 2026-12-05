@@ -42,8 +42,9 @@ impl Repo {
         let mut changes = Changes::default();
         let items = self.repo.status(gix::progress::Discard)?.into_iter(None)?;
         for item in items {
-            if let Item::IndexWorktree(item) = item? {
-                add_worktree_change(&mut changes, &item);
+            match item? {
+                Item::IndexWorktree(item) => add_worktree_change(&mut changes, &item),
+                Item::TreeIndex(_) => changes.staged = true,
             }
         }
         Ok(changes)

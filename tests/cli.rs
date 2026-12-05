@@ -83,6 +83,15 @@ fn a_deleted_file_sets_the_deleted_flag() {
 }
 
 #[test]
+fn a_staged_change_sets_the_staged_flag() {
+    let repo = started();
+    repo.write("kept.txt", "changed\n");
+    repo.git(&["add", "kept.txt"]);
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["staged"]));
+}
+
+#[test]
 fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 
