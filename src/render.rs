@@ -27,7 +27,7 @@ pub fn prompt(status: &Status, color: bool) -> String {
     let branch = match &status.detached {
         Some(detached) => colors.paint(
             shell,
-            colors.yellow,
+            colors.detached,
             &detached_text(detached, &status.operation),
         ),
         None => colors.paint(
@@ -43,15 +43,15 @@ pub fn prompt(status: &Status, color: bool) -> String {
             marks += &colors.paint(shell, colors.ahead, &format!("↑{}", upstream.ahead));
         }
         if upstream.behind > 0 {
-            marks += &colors.paint(shell, colors.red, &format!("↓{}", upstream.behind));
+            marks += &colors.paint(shell, colors.behind, &format!("↓{}", upstream.behind));
         }
     }
     let changes = &status.changes;
     let flags = [
-        (changes.conflict, colors.red, "Ϟ"),
-        (changes.deleted, colors.red, "•"),
+        (changes.conflict, colors.conflict, "Ϟ"),
+        (changes.deleted, colors.deleted, "•"),
         (changes.untracked, colors.untracked, "•"),
-        (changes.changed, colors.yellow, "•"),
+        (changes.changed, colors.changed, "•"),
         (changes.staged, colors.staged, "•"),
     ];
     for (set, color, mark) in flags {
@@ -96,9 +96,12 @@ fn detached_text(detached: &Detached, operation: &Option<Operation>) -> String {
 struct Colors {
     reset: &'static [Code],
     branch: &'static [Code],
-    red: &'static [Code],
+    behind: &'static [Code],
+    conflict: &'static [Code],
+    deleted: &'static [Code],
     staged: &'static [Code],
-    yellow: &'static [Code],
+    detached: &'static [Code],
+    changed: &'static [Code],
     untracked: &'static [Code],
     ahead: &'static [Code],
 }
@@ -129,9 +132,12 @@ impl Colors {
 const XTERM: Colors = Colors {
     reset: &[Code::Reset],
     branch: &[Code::Reset, Code::Bold],
-    red: &[Code::Color(1)],
+    behind: &[Code::Color(1)],
+    conflict: &[Code::Color(1)],
+    deleted: &[Code::Color(1)],
     staged: &[Code::Color(2)],
-    yellow: &[Code::Color(3)],
+    detached: &[Code::Color(3)],
+    changed: &[Code::Color(3)],
     untracked: &[Code::Color(4)],
     ahead: &[Code::Color(6)],
 };
@@ -139,9 +145,12 @@ const XTERM: Colors = Colors {
 const NO_COLOR: Colors = Colors {
     reset: &[],
     branch: &[],
-    red: &[],
+    behind: &[],
+    conflict: &[],
+    deleted: &[],
     staged: &[],
-    yellow: &[],
+    detached: &[],
+    changed: &[],
     untracked: &[],
     ahead: &[],
 };
