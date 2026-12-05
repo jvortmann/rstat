@@ -33,6 +33,11 @@ impl Repo {
         }))
     }
 
+    /// Says whether HEAD has no commit yet.
+    pub fn is_unborn(&self) -> Result<bool, Error> {
+        Ok(self.repo.head()?.is_unborn())
+    }
+
     /// The short name of the branch that HEAD points to, or `None` when HEAD is detached.
     pub fn branch(&self) -> Result<Option<String>, Error> {
         Ok(self

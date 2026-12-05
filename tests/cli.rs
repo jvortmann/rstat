@@ -188,6 +188,17 @@ fn a_detached_head_that_moved_on_shows_where_it_came_from() {
 }
 
 #[test]
+fn a_repository_before_its_first_commit_gives_no_output() {
+    let repo = Repo::init("main");
+
+    rstat_in(repo.path())
+        .args(["status", "--json"])
+        .assert()
+        .success()
+        .stdout("");
+}
+
+#[test]
 fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 

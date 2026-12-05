@@ -13,8 +13,9 @@ pub trait Adapter {
     /// Says whether this adapter reads the repository whose top folder is `folder`.
     fn applies(&self, folder: &Folder) -> Result<bool, Error>;
 
-    /// Fills the status model for that repository.
-    fn status(&self, folder: &Folder) -> Result<Status, Error>;
+    /// Fills the status model for that repository. It returns `None` when the
+    /// repository has nothing to show, such as before its first commit.
+    fn status(&self, folder: &Folder) -> Result<Option<Status>, Error>;
 }
 
 /// A folder that detection asks the adapters about.
@@ -50,7 +51,7 @@ pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>,
         let folder = Folder::new(path);
         for adapter in adapters {
             if adapter.applies(&folder)? {
-                return adapter.status(&folder).map(Some);
+                return adapter.status(&folder);
             }
         }
     }

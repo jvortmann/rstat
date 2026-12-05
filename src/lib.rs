@@ -12,7 +12,8 @@ use std::path::Path;
 pub use error::Error;
 pub use model::{Status, Vcs};
 
-/// Returns the status of the repository that holds `folder`, or `None` outside a repository.
+/// Returns the status of the repository that holds `folder`.
+/// It returns `None` outside a repository, and when the repository has nothing to show.
 pub fn status(folder: &Path) -> Result<Option<Status>, Error> {
     detect::detect(folder, adapters::ALL)
 }
