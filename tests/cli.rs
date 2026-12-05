@@ -84,6 +84,36 @@ fn a_deleted_file_sets_the_deleted_flag() {
 }
 
 #[test]
+fn a_submodule_with_a_new_commit_sets_the_changed_flag() {
+    let inner = Repo::init("main").commit("inner.txt");
+    let repo = started();
+    let url = inner.path().to_str().unwrap();
+    repo.git(&[
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "--quiet",
+        "add",
+        url,
+        "inner",
+    ]);
+    repo.git(&["commit", "--quiet", "--message", "Inner"]);
+    let submodule = repo.path().join("inner");
+    let submodule = submodule.to_str().unwrap();
+    repo.git(&[
+        "-C",
+        submodule,
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "--message",
+        "New",
+    ]);
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["changed"]));
+}
+
+#[test]
 fn a_staged_change_sets_the_staged_flag() {
     let repo = started();
     repo.write("kept.txt", "changed\n");

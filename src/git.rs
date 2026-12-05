@@ -157,7 +157,11 @@ fn add_worktree_change(changes: &mut Changes, item: &index_worktree::Item) {
                 add_conflict(changes, conflict_letters(*summary));
             }
             EntryStatus::Change(Change::Removed) => changes.deleted = true,
-            EntryStatus::Change(Change::Modification { .. } | Change::Type { .. }) => {
+            EntryStatus::Change(
+                Change::Modification { .. }
+                | Change::Type { .. }
+                | Change::SubmoduleModification(_),
+            ) => {
                 changes.changed = true;
             }
             _ => {}
