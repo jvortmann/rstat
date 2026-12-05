@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use gix::status::plumbing::index_as_worktree::{Change, EntryStatus};
+use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
 use gix::status::{Item, index_worktree};
 
 use crate::model::Changes;
@@ -58,6 +58,9 @@ fn add_worktree_change(changes: &mut Changes, item: &index_worktree::Item) {
             changes.untracked |= entry.status == gix::dir::entry::Status::Untracked;
         }
         index_worktree::Item::Modification { status, .. } => match status {
+            EntryStatus::Conflict { summary, .. } => {
+                add_conflict(changes, conflict_letters(*summary));
+            }
             EntryStatus::Change(Change::Removed) => changes.deleted = true,
             EntryStatus::Change(Change::Modification { .. } | Change::Type { .. }) => {
                 changes.changed = true;
@@ -65,5 +68,25 @@ fn add_worktree_change(changes: &mut Changes, item: &index_worktree::Item) {
             _ => {}
         },
         _ => {}
+    }
+}
+
+/// Sets the flags for a conflict from its two letters XY, with the rules of the zsh prompt.
+fn add_conflict(changes: &mut Changes, [x, y]: [u8; 2]) {
+    changes.conflict |= [x, y] == *b"UU";
+    changes.deleted |= y == b'D';
+    changes.staged |= b"ATMRCD".contains(&x);
+}
+
+/// The two letters XY that `git status --porcelain=v2` prints for a kind of conflict.
+fn conflict_letters(kind: Conflict) -> [u8; 2] {
+    *match kind {
+        Conflict::BothDeleted => b"DD",
+        Conflict::AddedByUs => b"AU",
+        Conflict::DeletedByThem => b"UD",
+        Conflict::AddedByThem => b"UA",
+        Conflict::DeletedByUs => b"DU",
+        Conflict::BothAdded => b"AA",
+        Conflict::BothModified => b"UU",
     }
 }

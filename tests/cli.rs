@@ -92,6 +92,42 @@ fn a_staged_change_sets_the_staged_flag() {
 }
 
 #[test]
+fn a_conflict_where_both_sides_changed_the_file_sets_the_conflict_flag() {
+    let repo = started();
+    conflict_after(
+        &repo,
+        |side| side.write("kept.txt", "side\n"),
+        |main| main.write("kept.txt", "main\n"),
+    );
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["conflict"]));
+}
+
+#[test]
+fn a_conflict_where_the_other_side_deleted_the_file_sets_the_deleted_flag() {
+    let repo = started();
+    conflict_after(
+        &repo,
+        |side| side.remove("kept.txt"),
+        |main| main.write("kept.txt", "main\n"),
+    );
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["deleted"]));
+}
+
+#[test]
+fn a_conflict_where_both_sides_added_the_file_sets_the_staged_flag() {
+    let repo = started();
+    conflict_after(
+        &repo,
+        |side| side.write("new.txt", "side\n"),
+        |main| main.write("new.txt", "main\n"),
+    );
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["staged"]));
+}
+
+#[test]
 fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 
@@ -112,6 +148,20 @@ fn the_status_command_prints_json_without_the_json_flag() {
 /// with the files `kept.txt` and `gone.txt` in its commits.
 fn started() -> Repo {
     Repo::init("main").commit("kept.txt").commit("gone.txt")
+}
+
+/// Commits `on_side` on the branch `side` and `on_main` on `main`.
+/// Then it merges `side` into `main`, which stops on a conflict.
+fn conflict_after(repo: &Repo, on_side: impl FnOnce(&Repo), on_main: impl FnOnce(&Repo)) {
+    repo.git(&["switch", "--quiet", "--create", "side"]);
+    on_side(repo);
+    repo.git(&["add", "--all"]);
+    repo.git(&["commit", "--quiet", "--message", "Side"]);
+    repo.git(&["switch", "--quiet", "main"]);
+    on_main(repo);
+    repo.git(&["add", "--all"]);
+    repo.git(&["commit", "--quiet", "--message", "Main"]);
+    repo.merge_with_conflict("side");
 }
 
 /// The `changes` of the JSON, with only the flags in `set` true.

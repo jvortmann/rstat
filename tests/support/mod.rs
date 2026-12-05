@@ -1,7 +1,7 @@
 //! Test support: throwaway repositories and a `rstat` command that runs in them.
 
 use std::path::Path;
-use std::process::Command as StdCommand;
+use std::process::{Command as StdCommand, Output};
 
 use assert_cmd::Command;
 use tempfile::TempDir;
@@ -43,22 +43,38 @@ impl Repo {
         self.dir.path()
     }
 
+    /// Merges `branch`, and panics when the merge does not stop on a conflict.
+    pub fn merge_with_conflict(&self, branch: &str) {
+        let output = self.run_git(&["merge", branch]);
+        assert!(
+            !output.status.success(),
+            "git merge {branch} had no conflict"
+        );
+    }
+
     /// Runs git in the repository and panics when it fails.
     pub fn git(&self, args: &[&str]) {
+        let output = self.run_git(args);
+        assert!(
+            output.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    fn run_git(&self, args: &[&str]) -> Output {
         let mut git = StdCommand::new("git");
         isolate(&mut git);
-        let status = git
-            .args([
-                "-c",
-                "user.name=rstat",
-                "-c",
-                "user.email=rstat@example.com",
-            ])
-            .args(args)
-            .current_dir(self.path())
-            .status()
-            .unwrap();
-        assert!(status.success(), "git {args:?} failed");
+        git.args([
+            "-c",
+            "user.name=rstat",
+            "-c",
+            "user.email=rstat@example.com",
+        ])
+        .args(args)
+        .current_dir(self.path())
+        .output()
+        .unwrap()
     }
 }
 
