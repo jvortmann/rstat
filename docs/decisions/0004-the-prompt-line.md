@@ -51,3 +51,5 @@ one more time.
   step can add it. The `refs/heads/` in that name is a fault of the same rule.
 - Record 0005 replaces the item above. Git keeps `refs/heads/` in a detached
   name, and the prompt line now shows a rebase and a bisect as zsh does.
+- Record 0006 replaces the `--no-color` item above. `--shell ansi` is for a
+  terminal, and a later adapter is for each other shell.
