@@ -29,6 +29,16 @@ impl Repo {
         self
     }
 
+    /// Writes `text` to `file` in the worktree.
+    pub fn write(&self, file: &str, text: &str) {
+        std::fs::write(self.path().join(file), text).unwrap();
+    }
+
+    /// Deletes `file` from the worktree.
+    pub fn remove(&self, file: &str) {
+        std::fs::remove_file(self.path().join(file)).unwrap();
+    }
+
     pub fn path(&self) -> &Path {
         self.dir.path()
     }

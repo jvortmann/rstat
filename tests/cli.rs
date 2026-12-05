@@ -59,6 +59,30 @@ fn a_folder_outside_any_repository_gives_no_output() {
 }
 
 #[test]
+fn an_untracked_file_sets_the_untracked_flag() {
+    let repo = started();
+    repo.write("new.txt", "new\n");
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["untracked"]));
+}
+
+#[test]
+fn a_changed_file_sets_the_changed_flag() {
+    let repo = started();
+    repo.write("kept.txt", "changed\n");
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["changed"]));
+}
+
+#[test]
+fn a_deleted_file_sets_the_deleted_flag() {
+    let repo = started();
+    repo.remove("gone.txt");
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["deleted"]));
+}
+
+#[test]
 fn bare_rstat_prints_the_status_as_json() {
     let repo = Repo::init("main").commit("README");
 
@@ -73,6 +97,22 @@ fn the_status_command_prints_json_without_the_json_flag() {
         json_from(repo.path(), &["status"]),
         status_json(repo.path())
     );
+}
+
+/// The start of each case of the zsh prompt test: the branch `main`,
+/// with the files `kept.txt` and `gone.txt` in its commits.
+fn started() -> Repo {
+    Repo::init("main").commit("kept.txt").commit("gone.txt")
+}
+
+/// The `changes` of the JSON, with only the flags in `set` true.
+fn changes(set: &[&str]) -> serde_json::Value {
+    let flags = ["conflict", "deleted", "untracked", "changed", "staged"];
+    flags
+        .iter()
+        .map(|flag| (flag.to_string(), json!(set.contains(flag))))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
 }
 
 /// Runs `rstat status --json` in `dir` and reads its output.

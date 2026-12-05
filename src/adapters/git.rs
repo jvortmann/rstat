@@ -1,7 +1,6 @@
 //! The adapter for a plain git repository.
 
 use crate::detect::{Adapter, Folder};
-use crate::model::Changes;
 use crate::{Error, Status, Vcs};
 
 pub struct Git;
@@ -18,7 +17,7 @@ impl Adapter for Git {
         Ok(Status {
             vcs: Vcs::Git,
             branch: repo.branch()?,
-            changes: Changes::default(),
+            changes: repo.changes()?,
         })
     }
 }
