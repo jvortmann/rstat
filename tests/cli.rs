@@ -328,6 +328,70 @@ fn a_bisect_from_a_detached_head_shows_the_commit_it_started_on() {
 }
 
 #[test]
+fn a_merge_that_stopped_during_a_bisect_shows_the_bisect() {
+    let repo = diverged();
+    repo.git(&["bisect", "start"]);
+    repo.merge_with_conflict("side");
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "bisect", "branch": "main" })
+    );
+}
+
+#[test]
+fn an_am_that_stopped_shows_the_operation() {
+    let repo = diverged();
+    let patches = tempfile::tempdir().unwrap();
+    let patch = repo.git_output(&[
+        "format-patch",
+        "--output-directory",
+        patches.path().to_str().unwrap(),
+        "-1",
+        "side",
+    ]);
+    repo.stop_in(&["am", &patch]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "am" })
+    );
+}
+
+#[test]
+fn a_merge_that_stopped_shows_the_operation() {
+    let repo = diverged();
+    repo.merge_with_conflict("side");
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "merge" })
+    );
+}
+
+#[test]
+fn a_cherry_pick_that_stopped_shows_the_operation() {
+    let repo = diverged();
+    repo.stop_in(&["cherry-pick", "side"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "cherry-pick" })
+    );
+}
+
+#[test]
+fn a_revert_that_stopped_shows_the_operation() {
+    let repo = diverged();
+    repo.stop_in(&["revert", "--no-edit", "side"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "revert" })
+    );
+}
+
+#[test]
 fn a_repository_before_its_first_commit_gives_no_output() {
     let repo = Repo::init("main");
 

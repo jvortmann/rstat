@@ -59,6 +59,10 @@ pub enum Start {
 pub enum OperationKind {
     Rebase,
     Bisect,
+    Am,
+    Merge,
+    CherryPick,
+    Revert,
 }
 
 /// The counts of commits against the upstream, as of the last fetch.

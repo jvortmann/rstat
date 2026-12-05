@@ -64,16 +64,18 @@ impl Repo {
     /// The operation in progress, from the state files in the git folder of the worktree.
     pub fn operation(&self) -> Result<Option<Operation>, Error> {
         let dir = self.repo.path();
-        // The order of the checks is the order of `wt_status_check_rebase` in `wt-status.c`
-        // of git.
+        // An am keeps its state in `rebase-apply` too, with the file `applying`. The order
+        // of the checks is the order of `wt_status_check_rebase` in `wt-status.c` of git.
         let apply = dir.join("rebase-apply");
         let merge = dir.join("rebase-merge");
-        let rebase = if apply.is_dir() {
-            Some(apply)
+        let (rebase, am) = if apply.join("applying").is_file() {
+            (None, true)
+        } else if apply.is_dir() {
+            (Some(apply), false)
         } else if merge.is_dir() {
-            Some(merge)
+            (Some(merge), false)
         } else {
-            None
+            (None, false)
         };
         if let Some(state) = rebase {
             return Ok(Some(Operation {
@@ -87,7 +89,19 @@ impl Repo {
                 start: self.read_start(&dir.join("BISECT_START"))?,
             }));
         }
-        Ok(None)
+        let in_progress = [
+            (am, OperationKind::Am),
+            (dir.join("MERGE_HEAD").is_file(), OperationKind::Merge),
+            (
+                dir.join("CHERRY_PICK_HEAD").is_file(),
+                OperationKind::CherryPick,
+            ),
+            (dir.join("REVERT_HEAD").is_file(), OperationKind::Revert),
+        ];
+        Ok(in_progress
+            .into_iter()
+            .find(|(found, _)| *found)
+            .map(|(_, kind)| Operation { kind, start: None }))
     }
 
     /// The counts of the branch against its upstream, or `None` when it has no upstream.
