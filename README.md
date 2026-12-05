@@ -121,3 +121,7 @@ Then run `mise install`.
 - Version 1 reads plain git only. GitButler support comes in version 2, a later release. Version 2 adds target ahead and behind, and lanes and stacks in a GitButler workspace, without a run of `but`. Until then, a GitButler workspace gets the plain form. That is the branch that HEAD names, such as `gitbutler/workspace`, and the marks.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
+
+## License
+
+This tool is under the MIT license. See [LICENSE](LICENSE).

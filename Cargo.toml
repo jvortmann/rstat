@@ -2,6 +2,7 @@
 name = "rstat"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "Shows the state of a repository as a shell prompt line or as JSON"
 repository = "https://github.com/jvortmann/rstat"
 publish = false
