@@ -18,9 +18,9 @@ pub fn json(status: &Status) -> serde_json::Result<String> {
 
 /// The short form for the zsh prompt: the branch in brackets, then the marks in brackets.
 /// For a branch or a detached HEAD, it prints the text and codes of `git_prompt_string`.
-/// Record 0004 names the cases that differ.
-pub fn prompt(status: &Status) -> String {
-    let colors = &ZSH;
+/// Record 0004 names the cases that differ. When `color` is `false`, it prints the text only.
+pub fn prompt(status: &Status, color: bool) -> String {
+    let colors = if color { &ZSH } else { &NO_COLOR };
     let branch = match &status.detached {
         Some(detached) => {
             let (word, name) = match detached {
@@ -94,4 +94,14 @@ const ZSH: Colors = Colors {
     yellow: "%{%{\x1b[33m%}%}",
     blue: "%{%{\x1b[34m%}%}",
     cyan: "%{%{\x1b[36m%}%}",
+};
+
+const NO_COLOR: Colors = Colors {
+    reset: "",
+    bold: "",
+    red: "",
+    green: "",
+    yellow: "",
+    blue: "",
+    cyan: "",
 };

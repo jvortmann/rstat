@@ -6,6 +6,10 @@ use clap::{Parser, Subcommand};
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
+
+    /// Prints the prompt line without color codes.
+    #[arg(long)]
+    no_color: bool,
 }
 
 #[derive(Subcommand)]
@@ -22,15 +26,15 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     // Bare `rstat` prints the prompt line. JSON is the only output form of `status` now.
     match cli.command {
-        None => print_prompt(),
+        None => print_prompt(!cli.no_color),
         Some(Command::Status { .. }) => print_status(),
     }
 }
 
-fn print_prompt() -> anyhow::Result<()> {
+fn print_prompt(color: bool) -> anyhow::Result<()> {
     let folder = std::env::current_dir()?;
     if let Some(status) = rstat::status(&folder)? {
-        println!("{}", rstat::render::prompt(&status));
+        println!("{}", rstat::render::prompt(&status, color));
     }
     Ok(())
 }

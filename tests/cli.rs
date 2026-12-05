@@ -308,6 +308,17 @@ fn bare_rstat_prints_each_mark_with_the_colors_of_the_zsh_prompt() {
 }
 
 #[test]
+fn the_no_color_option_prints_the_marks_without_color_codes() {
+    let repo = with_each_change();
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[main][↑1↓1Ϟ••••]\n");
+}
+
+#[test]
 fn bare_rstat_in_a_clean_repository_prints_only_the_branch() {
     let repo = started();
 
