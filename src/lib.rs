@@ -7,6 +7,7 @@ mod git;
 pub mod model;
 pub mod render;
 mod shell;
+mod style;
 
 use std::path::Path;
 

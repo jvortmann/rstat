@@ -5,6 +5,7 @@ use serde::Serialize;
 use crate::Status;
 use crate::model::{Detached, Operation, OperationKind, Start};
 use crate::shell::{Shell, Zsh};
+use crate::style::Code;
 
 /// The JSON form for programs. `version` is the version of this JSON schema.
 pub fn json(status: &Status) -> serde_json::Result<String> {
@@ -93,17 +94,17 @@ fn detached_text(detached: &Detached, operation: &Option<Operation>) -> String {
 
 /// The codes that start and end each part of the prompt line.
 struct Colors {
-    reset: &'static [&'static str],
-    bold: &'static [&'static str],
-    red: &'static [&'static str],
-    green: &'static [&'static str],
-    yellow: &'static [&'static str],
-    blue: &'static [&'static str],
-    cyan: &'static [&'static str],
+    reset: &'static [Code],
+    bold: &'static [Code],
+    red: &'static [Code],
+    green: &'static [Code],
+    yellow: &'static [Code],
+    blue: &'static [Code],
+    cyan: &'static [Code],
 }
 
 impl Colors {
-    fn paint(&self, shell: &dyn Shell, color: &[&str], text: &str) -> String {
+    fn paint(&self, shell: &dyn Shell, color: &[Code], text: &str) -> String {
         let mut line = String::new();
         shell.zero_width(&mut line, color);
         line.push_str(text);
@@ -124,15 +125,15 @@ impl Colors {
     }
 }
 
-/// The codes for `TERM=xterm-256color`.
+/// The colors of the dots `colors` file.
 const XTERM: Colors = Colors {
-    reset: &["\x1b(B\x1b[m"],
-    bold: &["\x1b(B\x1b[m", "\x1b[1m"],
-    red: &["\x1b[31m"],
-    green: &["\x1b[32m"],
-    yellow: &["\x1b[33m"],
-    blue: &["\x1b[34m"],
-    cyan: &["\x1b[36m"],
+    reset: &[Code::Reset],
+    bold: &[Code::Reset, Code::Bold],
+    red: &[Code::Color(1)],
+    green: &[Code::Color(2)],
+    yellow: &[Code::Color(3)],
+    blue: &[Code::Color(4)],
+    cyan: &[Code::Color(6)],
 };
 
 const NO_COLOR: Colors = Colors {
