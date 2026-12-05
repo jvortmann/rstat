@@ -41,19 +41,29 @@ pub fn prompt(status: &Status, color: bool) -> String {
     let mut marks = String::new();
     if let Some(upstream) = &status.upstream {
         if upstream.ahead > 0 {
-            marks += &painter.paint(&style.ahead, &format!("↑{}", upstream.ahead));
+            marks += &painter.paint(
+                &style.ahead,
+                &format!("{}{}", style.symbols.ahead, upstream.ahead),
+            );
         }
         if upstream.behind > 0 {
-            marks += &painter.paint(&style.behind, &format!("↓{}", upstream.behind));
+            marks += &painter.paint(
+                &style.behind,
+                &format!("{}{}", style.symbols.behind, upstream.behind),
+            );
         }
     }
     let changes = &status.changes;
     let flags = [
-        (changes.conflict, &style.conflict, "Ϟ"),
-        (changes.deleted, &style.deleted, "•"),
-        (changes.untracked, &style.untracked, "•"),
-        (changes.changed, &style.changed, "•"),
-        (changes.staged, &style.staged, "•"),
+        (changes.conflict, &style.conflict, &style.symbols.conflict),
+        (changes.deleted, &style.deleted, &style.symbols.deleted),
+        (
+            changes.untracked,
+            &style.untracked,
+            &style.symbols.untracked,
+        ),
+        (changes.changed, &style.changed, &style.symbols.changed),
+        (changes.staged, &style.staged, &style.symbols.staged),
     ];
     for (set, paint, mark) in flags {
         if set {
@@ -112,11 +122,11 @@ impl Painter<'_> {
         let reset = &self.style.reset;
         let mut line = String::new();
         self.shell.zero_width(&mut line, reset);
-        line.push('[');
+        line.push_str(&self.style.open);
         self.shell.zero_width(&mut line, reset);
         line.push_str(text);
         self.shell.zero_width(&mut line, reset);
-        line.push(']');
+        line.push_str(&self.style.close);
         self.shell.zero_width(&mut line, reset);
         line
     }

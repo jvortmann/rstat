@@ -6,7 +6,8 @@ use std::fmt;
 /// line. An empty paint prints nothing.
 pub type Paint = Vec<Code>;
 
-/// The paints of the prompt line, one for each part and each mark.
+/// The paints and the text of the prompt line: a paint for each part and each mark, the
+/// symbol of each mark, and the brackets.
 #[derive(Debug, Clone)]
 pub struct Style {
     /// Ends each part, and stands on each side of each bracket.
@@ -20,10 +21,27 @@ pub struct Style {
     pub untracked: Paint,
     pub changed: Paint,
     pub staged: Paint,
+    pub symbols: Symbols,
+    /// The text before the branch, and before the marks.
+    pub open: String,
+    /// The text after the branch, and after the marks.
+    pub close: String,
+}
+
+/// The symbol of each mark. The counts of commits follow the symbols `ahead` and `behind`.
+#[derive(Debug, Clone)]
+pub struct Symbols {
+    pub ahead: String,
+    pub behind: String,
+    pub conflict: String,
+    pub deleted: String,
+    pub untracked: String,
+    pub changed: String,
+    pub staged: String,
 }
 
 impl Default for Style {
-    /// The colors of the dots `colors` file, as `gitstatus.zsh` uses them.
+    /// The colors of the dots `colors` file, and the marks and brackets of `gitstatus.zsh`.
     fn default() -> Self {
         Style {
             reset: vec![Code::Reset],
@@ -36,6 +54,17 @@ impl Default for Style {
             untracked: vec![Code::Color(4)],
             changed: vec![Code::Color(3)],
             staged: vec![Code::Color(2)],
+            symbols: Symbols {
+                ahead: "↑".into(),
+                behind: "↓".into(),
+                conflict: "Ϟ".into(),
+                deleted: "•".into(),
+                untracked: "•".into(),
+                changed: "•".into(),
+                staged: "•".into(),
+            },
+            open: "[".into(),
+            close: "]".into(),
         }
     }
 }
