@@ -455,6 +455,30 @@ fn the_no_color_option_prints_the_marks_without_color_codes() {
 }
 
 #[test]
+fn the_ansi_shell_prints_each_mark_with_plain_color_codes() {
+    let repo = with_each_change();
+
+    rstat_in(repo.path())
+        .args(["--shell", "ansi"])
+        .assert()
+        .success()
+        .stdout(concat!(
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b(B\x1b[m\x1b[1mmain\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m",
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b[36m↑1\x1b(B\x1b[m",
+            "\x1b[31m↓1\x1b(B\x1b[m",
+            "\x1b[31mϞ\x1b(B\x1b[m",
+            "\x1b[31m•\x1b(B\x1b[m",
+            "\x1b[34m•\x1b(B\x1b[m",
+            "\x1b[33m•\x1b(B\x1b[m",
+            "\x1b[32m•\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m\n",
+        ));
+}
+
+#[test]
 fn bare_rstat_in_a_clean_repository_prints_only_the_branch() {
     let repo = started();
 

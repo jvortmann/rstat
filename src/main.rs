@@ -1,5 +1,5 @@
-use clap::{Parser, Subcommand};
-use rstat::shell::Zsh;
+use clap::{Parser, Subcommand, ValueEnum};
+use rstat::shell::{Ansi, Shell, Zsh};
 use rstat::style::Style;
 
 /// Shows the state of the repository in the current folder.
@@ -13,6 +13,16 @@ struct Cli {
     /// color, so the option has no effect there yet.
     #[arg(long, global = true)]
     no_color: bool,
+
+    /// The shell that reads the prompt line.
+    #[arg(long, value_enum)]
+    shell: Option<ShellName>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ShellName {
+    Zsh,
+    Ansi,
 }
 
 #[derive(Subcommand)]
@@ -29,15 +39,15 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     // Bare `rstat` prints the prompt line. JSON is the only output form of `status` now.
     match cli.command {
-        None => print_prompt(&style(cli.no_color)),
+        None => print_prompt(&style(cli.no_color), shell(cli.shell)),
         Some(Command::Status { .. }) => print_status(),
     }
 }
 
-fn print_prompt(style: &Style) -> anyhow::Result<()> {
+fn print_prompt(style: &Style, shell: &dyn Shell) -> anyhow::Result<()> {
     let folder = std::env::current_dir()?;
     if let Some(status) = rstat::status(&folder)? {
-        println!("{}", rstat::render::prompt(&status, style, &Zsh));
+        println!("{}", rstat::render::prompt(&status, style, shell));
     }
     Ok(())
 }
@@ -50,6 +60,13 @@ fn style(no_color: bool) -> Style {
         style.without_color()
     } else {
         style
+    }
+}
+
+fn shell(name: Option<ShellName>) -> &'static dyn Shell {
+    match name {
+        Some(ShellName::Ansi) => &Ansi,
+        Some(ShellName::Zsh) | None => &Zsh,
     }
 }
 

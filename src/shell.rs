@@ -28,3 +28,14 @@ impl Shell for Zsh {
         line.push_str("%}");
     }
 }
+
+/// A terminal, which needs no markers.
+pub struct Ansi;
+
+impl Shell for Ansi {
+    fn zero_width(&self, line: &mut String, codes: &[Code]) {
+        for code in codes {
+            let _ = write!(line, "{code}");
+        }
+    }
+}
