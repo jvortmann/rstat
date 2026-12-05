@@ -11,6 +11,23 @@ pub struct Status {
     /// The branch (or bookmark) that is checked out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
+    /// The kinds of change in the files.
+    pub changes: Changes,
+}
+
+/// The kinds of change in the files. Each one is `true` when at least one file has it.
+#[derive(Debug, Default, Serialize)]
+pub struct Changes {
+    /// A file that both sides changed in a merge.
+    pub conflict: bool,
+    /// A deletion of a file that you did not stage.
+    pub deleted: bool,
+    /// A file that the repository does not track.
+    pub untracked: bool,
+    /// A change to a file that you did not stage.
+    pub changed: bool,
+    /// A staged change.
+    pub staged: bool,
 }
 
 /// The kind of repository.

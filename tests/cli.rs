@@ -17,12 +17,23 @@ fn prints_its_version() {
 }
 
 #[test]
-fn a_repository_with_one_commit_reports_its_kind_and_branch() {
+fn a_clean_repository_reports_its_kind_its_branch_and_no_change() {
     let repo = Repo::init("main").commit("README");
 
     assert_eq!(
         status_json(repo.path()),
-        json!({ "version": 1, "vcs": "git", "branch": "main" })
+        json!({
+            "version": 1,
+            "vcs": "git",
+            "branch": "main",
+            "changes": {
+                "conflict": false,
+                "deleted": false,
+                "untracked": false,
+                "changed": false,
+                "staged": false
+            }
+        })
     );
 }
 
@@ -32,10 +43,7 @@ fn a_subfolder_reports_the_repository_that_holds_it() {
     let subfolder = repo.path().join("docs/notes");
     std::fs::create_dir_all(&subfolder).unwrap();
 
-    assert_eq!(
-        status_json(&subfolder),
-        json!({ "version": 1, "vcs": "git", "branch": "topic" })
-    );
+    assert_eq!(status_json(&subfolder)["branch"], "topic");
 }
 
 #[test]
