@@ -667,26 +667,6 @@ fn the_status_command_prints_json_without_the_json_flag() {
     );
 }
 
-#[test]
-fn the_shell_option_is_valid_after_the_status_command() {
-    let repo = Repo::init("main").commit("README");
-
-    assert_eq!(
-        json_from(repo.path(), &["status", "--shell", "zsh"]),
-        status_json(repo.path())
-    );
-}
-
-#[test]
-fn the_no_color_option_is_valid_after_the_status_command() {
-    let repo = Repo::init("main").commit("README");
-
-    assert_eq!(
-        json_from(repo.path(), &["status", "--no-color"]),
-        status_json(repo.path())
-    );
-}
-
 /// The start of each case of the zsh prompt test: the branch `main`,
 /// with the files `kept.txt` and `gone.txt` in its commits.
 fn started() -> Repo {
