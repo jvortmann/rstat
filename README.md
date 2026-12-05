@@ -1,0 +1,123 @@
+# rstat
+
+rstat shows the state of the repository in the current folder.
+
+## What it does
+
+rstat is one Rust binary with two outputs. Bare `rstat` prints a prompt line for the shell. `rstat status` prints JSON for programs.
+
+Version 1 is this first release, crate 0.1.0. It is not the `version` field of the JSON schema. It reads plain git with `gix`, a git implementation in Rust. It never starts a `git` process. It never writes to the repository, so it does not touch the index and does not fetch.
+
+With `--shell zsh` and `TERM=xterm-256color`, the prompt line matches, byte for byte, the output of the zsh prompt function that rstat replaces. The records in `docs/decisions/` (0003, 0004 and 0006) list the cases that differ.
+
+## The prompt line
+
+A branch `main` is 1 commit ahead and 1 behind its upstream. The repository has an untracked, a changed and a staged file:
+
+```console
+$ rstat --no-color
+[main][↑1↓1•••]
+```
+
+The marks come in this order, each with its default color:
+
+- `↑N` commits ahead of the upstream (cyan), `↓N` behind (red).
+- `Ϟ` conflict (red).
+- `•` deleted (red), `•` untracked (blue), `•` changed (yellow), `•` staged (green).
+
+With no mark, the second pair of brackets is absent: `[main]`.
+
+Other states:
+
+- Detached HEAD: `[HEAD detached at a0a2464]` (yellow). The text says `from` when HEAD moved on.
+- Rebase: `[no branch, rebasing side][Ϟ]`.
+- Bisect: `[no branch, bisect started on main]`.
+- Outside a repository, and before the first commit: no output, exit 0.
+
+Options, also valid after `status`. Both have no effect on `status` yet, because it prints JSON:
+
+- `--no-color`: no color codes.
+- `--shell zsh|ansi`: how to escape the color codes. `zsh` puts each code between `%{` and `%}` for `PROMPT`. `ansi` writes plain codes for a terminal.
+
+Without `--shell`, a terminal on stdout gives `ansi`. Else a zsh parent process gives `zsh`. Else the result is `ansi`. A script or `env` between zsh and rstat hides the zsh parent, so a zsh prompt must pass `--shell zsh`:
+
+```zsh
+setopt prompt_subst
+PROMPT='$(rstat --shell zsh) %# '
+```
+
+## JSON
+
+`rstat status` and `rstat status --json` print the same JSON on one line.
+
+Same repository as above:
+
+```json
+{"version":1,"vcs":"git","branch":"main","upstream":{"ahead":1,"behind":1},"changes":{"conflict":false,"deleted":false,"untracked":true,"changed":true,"staged":true}}
+```
+
+A merge stopped on a conflict:
+
+```json
+{"version":1,"vcs":"git","branch":"main","operation":{"kind":"merge"},"changes":{"conflict":true,"deleted":false,"untracked":false,"changed":false,"staged":false}}
+```
+
+Detached HEAD:
+
+```json
+{"version":1,"vcs":"git","detached":{"at":"a0a2464"},"changes":{"conflict":false,"deleted":false,"untracked":false,"changed":false,"staged":false}}
+```
+
+Schema, version 1. A field that does not apply is absent, never null or zero.
+
+- `version`: `1`. New fields do not change it.
+- `vcs`: the kind of repository, `"git"`.
+- `branch`: the checked-out branch. Absent with a detached HEAD.
+- `detached`: `{"at": name}` when HEAD is at the commit of the last checkout. `{"from": name}` when it moved on. The name is a tag, a remote branch, a `refs/heads/<branch>` or a short commit id, as `git status` prints it. One exception: the HEAD reflog can have no checkout entry. Then rstat gives `at` and the short id, where git shows "no branch".
+- `upstream`: `{"ahead": n, "behind": n}`. Present only when the branch has an upstream and its remote-tracking ref exists. The numbers are as of the last fetch.
+- `operation`: present only during an operation that stopped. `kind` is `rebase`, `bisect`, `am`, `merge`, `cherry-pick` or `revert`. A rebase or a bisect that started on a branch adds `branch`. A bisect from a detached HEAD adds `commit`, a short id. Only one operation shows, the first of that list.
+- `changes`: always present, with five booleans: `conflict` (both sides changed a file), `deleted` (unstaged delete), `untracked`, `changed` (unstaged change), `staged`.
+
+Outside a repository, and before the first commit: no output, exit 0. The records in `docs/decisions/` hold the details.
+
+## How detection works
+
+rstat walks up from the current folder. In each folder it asks the adapters, most specific first. The first adapter that applies wins. Version 1 has one adapter, for git.
+
+An adapter fills a neutral status model. Renderers (the prompt line and JSON) pick the layout. A shell adapter adds the zero-width markers.
+
+The git adapter reads refs, config, the HEAD reflog and the worktree status through `gix`. The reflog gives the detached name, as git does. For an operation in progress, it reads the state files of git: `rebase-merge/`, `rebase-apply/`, `BISECT_LOG`, `MERGE_HEAD`, `CHERRY_PICK_HEAD` and `REVERT_HEAD`.
+
+## Speed
+
+The budget is 11 ms or less for one warm prompt call in a plain repository. In an earlier measurement, the zsh function that rstat replaces took about 11.5 ms. That figure set the budget.
+
+Measured with `bench/speed.zsh` on an Apple M3 Max with other load on the machine. Each case is 50 calls of `$(rstat)` in zsh.
+
+- A plain clone, 331 tracked files in 115 folders. Median 7.2 to 8.2 ms, p95 8.0 to 10.1 ms, over 3 passes. The zsh function: 9.1 to 10.4 ms.
+- A generated repository, 30,000 files in 3,300 folders. Median 78 to 95 ms. The zsh function: 53 ms. This misses the budget. `gix` has no untracked cache, and version 1 accepts that.
+- No repository: 2.8 to 3.4 ms. No commit: 3.2 to 4.1 ms. A stopped rebase: 4.0 to 5.0 ms.
+
+Run it with `zsh -f bench/speed.zsh WORKDIR </dev/null`. Add `-c <source>` to include the plain clone case. Add `-p <file that defines git_prompt_string>` to time the zsh function too. Add `-h` for the options.
+
+## Install
+
+You need a Rust toolchain.
+
+```sh
+cargo install --git https://github.com/jvortmann/rstat
+```
+
+With mise and its cargo backend, add this line to `~/.config/mise/config.toml` under `[tools]`:
+
+```toml
+"cargo:https://github.com/jvortmann/rstat" = "branch:main"
+```
+
+Then run `mise install`.
+
+## Limits
+
+- Version 1 reads plain git only. GitButler support comes in version 2, a later release. Version 2 adds target ahead and behind, and lanes and stacks in a GitButler workspace, without a run of `but`. Until then, a GitButler workspace gets the plain form. That is the branch that HEAD names, such as `gitbutler/workspace`, and the marks.
+- `gix` cannot read a reftable repository.
+- A warm repository with many folders is slower than git with its untracked cache.
