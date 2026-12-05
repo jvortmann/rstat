@@ -6,8 +6,8 @@ mod error;
 mod git;
 pub mod model;
 pub mod render;
-mod shell;
-mod style;
+pub mod shell;
+pub mod style;
 
 use std::path::Path;
 

@@ -4,7 +4,7 @@ use serde::Serialize;
 
 use crate::Status;
 use crate::model::{Detached, Operation, OperationKind, Start};
-use crate::shell::{Shell, Zsh};
+use crate::shell::Shell;
 use crate::style::{Code, Style};
 
 /// The JSON form for programs. `version` is the version of this JSON schema.
@@ -18,19 +18,12 @@ pub fn json(status: &Status) -> serde_json::Result<String> {
     serde_json::to_string(&Json { version: 1, status })
 }
 
-/// The short form for the zsh prompt: the branch in brackets, then the marks in brackets.
-/// For a branch or a detached HEAD, it prints the text and codes of `git_prompt_string`.
-/// Record 0004 names the cases that differ. When `color` is `false`, it prints the text only.
-pub fn prompt(status: &Status, color: bool) -> String {
-    let style = if color {
-        Style::default()
-    } else {
-        Style::default().without_color()
-    };
-    let painter = Painter {
-        style: &style,
-        shell: &Zsh,
-    };
+/// The short form for a shell prompt: the branch in brackets, then the marks in brackets.
+/// It takes the paints and the text from `style`, and the markers of the codes from
+/// `shell`. For a branch or a detached HEAD, the default style and the zsh adapter give
+/// the text and codes of `git_prompt_string`. Record 0004 names the cases that differ.
+pub fn prompt(status: &Status, style: &Style, shell: &dyn Shell) -> String {
+    let painter = Painter { style, shell };
     let branch = match &status.detached {
         Some(detached) => {
             painter.paint(&style.detached, &detached_text(detached, &status.operation))
