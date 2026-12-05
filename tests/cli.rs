@@ -1,5 +1,6 @@
 mod support;
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use predicates::prelude::*;
@@ -196,6 +197,27 @@ fn a_repository_before_its_first_commit_gives_no_output() {
         .assert()
         .success()
         .stdout("");
+}
+
+#[test]
+fn rstat_starts_no_git_process() {
+    let repo = started();
+    repo.write("new.txt", "new\n");
+    let fake = tempfile::tempdir().unwrap();
+    let calls = fake.path().join("calls");
+    let git = fake.path().join("git");
+    let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\n", calls.display());
+    std::fs::write(&git, script).unwrap();
+    std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    rstat_in(repo.path())
+        .env("PATH", fake.path())
+        .env_remove("GIT_CONFIG_NOSYSTEM")
+        .assert()
+        .success();
+
+    let calls = std::fs::read_to_string(calls).unwrap_or_default();
+    assert_eq!(calls, "", "rstat ran git");
 }
 
 #[test]
