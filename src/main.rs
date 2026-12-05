@@ -9,8 +9,9 @@ struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
 
-    /// Prints the prompt line without color codes.
-    #[arg(long)]
+    /// Prints the prompt line without color codes. `status` prints JSON, which has no
+    /// color, so the option has no effect there yet.
+    #[arg(long, global = true)]
     no_color: bool,
 }
 
