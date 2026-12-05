@@ -418,9 +418,15 @@ fn with_each_change() -> Repo {
     repo
 }
 
-/// Commits `on_side` on the branch `side` and `on_main` on `main`.
+/// Diverges `side` from `main` as `diverge` does.
 /// Then it merges `side` into `main`, which stops on a conflict.
 fn conflict_after(repo: &Repo, on_side: impl FnOnce(&Repo), on_main: impl FnOnce(&Repo)) {
+    diverge(repo, on_side, on_main);
+    repo.merge_with_conflict("side");
+}
+
+/// Commits `on_side` on the new branch `side` and `on_main` on `main`, and stays on `main`.
+fn diverge(repo: &Repo, on_side: impl FnOnce(&Repo), on_main: impl FnOnce(&Repo)) {
     repo.git(&["switch", "--quiet", "--create", "side"]);
     on_side(repo);
     repo.git(&["add", "--all"]);
@@ -429,7 +435,6 @@ fn conflict_after(repo: &Repo, on_side: impl FnOnce(&Repo), on_main: impl FnOnce
     on_main(repo);
     repo.git(&["add", "--all"]);
     repo.git(&["commit", "--quiet", "--message", "Main"]);
-    repo.merge_with_conflict("side");
 }
 
 /// The `changes` of the JSON, with only the flags in `set` true.
