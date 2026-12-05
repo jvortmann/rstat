@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use gix::prelude::ObjectIdExt;
 use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
 use gix::status::{Item, index_worktree};
 
@@ -78,6 +79,12 @@ impl Repo {
             return Ok(Some(Operation {
                 kind: OperationKind::Rebase,
                 start: self.read_start(&state.join("head-name"))?,
+            }));
+        }
+        if dir.join("BISECT_LOG").is_file() {
+            return Ok(Some(Operation {
+                kind: OperationKind::Bisect,
+                start: self.read_start(&dir.join("BISECT_START"))?,
             }));
         }
         Ok(None)
@@ -158,9 +165,9 @@ impl Repo {
         Ok(self.repo.find_object(commit)?.id().shorten()?.to_string())
     }
 
-    /// The branch in a state file of git, such as `head-name`, without `refs/heads/`.
-    /// It is `None` for a detached HEAD or a missing file. This ports the function
-    /// `get_branch` in `wt-status.c` of git.
+    /// The branch or the commit in a state file of git, such as `head-name`. A branch
+    /// loses `refs/heads/`, and a commit id becomes short. It is `None` for a detached
+    /// HEAD or a missing file. This ports the function `get_branch` in `wt-status.c` of git.
     fn read_start(&self, file: &Path) -> Result<Option<Start>, Error> {
         let Ok(text) = std::fs::read_to_string(file) else {
             return Ok(None);
@@ -168,6 +175,10 @@ impl Repo {
         let text = text.trim_end_matches('\n');
         if text == "detached HEAD" {
             return Ok(None);
+        }
+        if let Ok(id) = gix::ObjectId::from_hex(text.as_bytes()) {
+            let short = id.attach(&self.repo).shorten()?;
+            return Ok(Some(Start::Commit(short.to_string())));
         }
         let branch = text.strip_prefix("refs/heads/").unwrap_or(text);
         Ok(Some(Start::Branch(branch.to_string())))

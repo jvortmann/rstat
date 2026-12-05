@@ -56,7 +56,8 @@ pub fn prompt(status: &Status, color: bool) -> String {
     line
 }
 
-/// The text of `git branch` for a detached HEAD. A rebase replaces the detached text.
+/// The text of `git branch` for a detached HEAD. A rebase or a bisect replaces the
+/// detached text.
 fn detached_text(detached: &Detached, operation: &Option<Operation>) -> String {
     let (word, name) = match detached {
         Detached::At(name) => ("at", name),
@@ -67,12 +68,16 @@ fn detached_text(detached: &Detached, operation: &Option<Operation>) -> String {
             kind: OperationKind::Rebase,
             start,
         }) => match start {
-            Some(Start::Branch(start)) => {
+            Some(Start::Branch(start) | Start::Commit(start)) => {
                 format!("no branch, rebasing {start}")
             }
             None => format!("no branch, rebasing detached HEAD {name}"),
         },
-        None => format!("HEAD detached {word} {name}"),
+        Some(Operation {
+            kind: OperationKind::Bisect,
+            start: Some(Start::Branch(start) | Start::Commit(start)),
+        }) => format!("no branch, bisect started on {start}"),
+        _ => format!("HEAD detached {word} {name}"),
     }
 }
 

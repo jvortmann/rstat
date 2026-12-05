@@ -43,12 +43,14 @@ pub struct Operation {
     pub start: Option<Start>,
 }
 
-/// Where an operation started. The JSON has the field `branch`.
+/// Where an operation started. The JSON has the field `branch` or the field `commit`.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Start {
     /// The branch that the operation started on.
     Branch(String),
+    /// The short id of the commit that the operation started on, when HEAD was detached.
+    Commit(String),
 }
 
 /// The kind of an operation in progress.
@@ -56,6 +58,7 @@ pub enum Start {
 #[serde(rename_all = "kebab-case")]
 pub enum OperationKind {
     Rebase,
+    Bisect,
 }
 
 /// The counts of commits against the upstream, as of the last fetch.

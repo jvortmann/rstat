@@ -304,6 +304,30 @@ fn a_rebase_of_a_detached_head_shows_no_branch() {
 }
 
 #[test]
+fn a_bisect_shows_the_operation_and_the_branch_it_started_on() {
+    let repo = diverged();
+    repo.git(&["bisect", "start", "main", "main~2"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "bisect", "branch": "main" })
+    );
+}
+
+#[test]
+fn a_bisect_from_a_detached_head_shows_the_commit_it_started_on() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "--detach", "main"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+    repo.git(&["bisect", "start", "HEAD", "HEAD~2"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "bisect", "commit": commit })
+    );
+}
+
+#[test]
 fn a_repository_before_its_first_commit_gives_no_output() {
     let repo = Repo::init("main");
 
@@ -437,6 +461,32 @@ fn bare_rstat_shows_the_detached_name_that_a_rebase_rebases() {
         .assert()
         .success()
         .stdout("[no branch, rebasing detached HEAD refs/heads/side][Ϟ]\n");
+}
+
+#[test]
+fn bare_rstat_shows_where_a_bisect_started() {
+    let repo = diverged();
+    repo.git(&["bisect", "start", "main", "main~2"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[no branch, bisect started on main]\n");
+}
+
+#[test]
+fn bare_rstat_shows_the_commit_where_a_bisect_from_a_detached_head_started() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "--detach", "main"]);
+    let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
+    repo.git(&["bisect", "start", "HEAD", "HEAD~2"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout(format!("[no branch, bisect started on {commit}]\n"));
 }
 
 #[test]
