@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::Status;
-use crate::model::Detached;
+use crate::model::{Detached, Operation, OperationKind, Start};
 
 /// The JSON form for programs. `version` is the version of this JSON schema.
 pub fn json(status: &Status) -> serde_json::Result<String> {
@@ -22,13 +22,7 @@ pub fn json(status: &Status) -> serde_json::Result<String> {
 pub fn prompt(status: &Status, color: bool) -> String {
     let colors = if color { &ZSH } else { &NO_COLOR };
     let branch = match &status.detached {
-        Some(detached) => {
-            let (word, name) = match detached {
-                Detached::At(name) => ("at", name),
-                Detached::From(name) => ("from", name),
-            };
-            colors.paint(colors.yellow, &format!("HEAD detached {word} {name}"))
-        }
+        Some(detached) => colors.paint(colors.yellow, &detached_text(detached, &status.operation)),
         None => colors.paint(colors.bold, status.branch.as_deref().unwrap_or_default()),
     };
 
@@ -60,6 +54,26 @@ pub fn prompt(status: &Status, color: bool) -> String {
         line += &colors.bracket(&marks);
     }
     line
+}
+
+/// The text of `git branch` for a detached HEAD. A rebase replaces the detached text.
+fn detached_text(detached: &Detached, operation: &Option<Operation>) -> String {
+    let (word, name) = match detached {
+        Detached::At(name) => ("at", name),
+        Detached::From(name) => ("from", name),
+    };
+    match operation {
+        Some(Operation {
+            kind: OperationKind::Rebase,
+            start,
+        }) => match start {
+            Some(Start::Branch(start)) => {
+                format!("no branch, rebasing {start}")
+            }
+            None => format!("no branch, rebasing detached HEAD {name}"),
+        },
+        None => format!("HEAD detached {word} {name}"),
+    }
 }
 
 /// The codes that wrap each part of the prompt line.

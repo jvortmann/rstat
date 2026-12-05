@@ -26,6 +26,7 @@ impl Adapter for Git {
             vcs: Vcs::Git,
             branch,
             detached,
+            operation: repo.operation()?,
             upstream: repo.upstream()?,
             changes: repo.changes()?,
         }))

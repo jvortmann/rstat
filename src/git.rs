@@ -6,7 +6,7 @@ use std::path::Path;
 use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
 use gix::status::{Item, index_worktree};
 
-use crate::model::{Changes, Detached, Upstream};
+use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
 
 /// An error that stops a read of the repository.
 #[derive(Debug, thiserror::Error)]
@@ -58,6 +58,29 @@ impl Repo {
         } else {
             Ok(Detached::From(name))
         }
+    }
+
+    /// The operation in progress, from the state files in the git folder of the worktree.
+    pub fn operation(&self) -> Result<Option<Operation>, Error> {
+        let dir = self.repo.path();
+        // The order of the checks is the order of `wt_status_check_rebase` in `wt-status.c`
+        // of git.
+        let apply = dir.join("rebase-apply");
+        let merge = dir.join("rebase-merge");
+        let rebase = if apply.is_dir() {
+            Some(apply)
+        } else if merge.is_dir() {
+            Some(merge)
+        } else {
+            None
+        };
+        if let Some(state) = rebase {
+            return Ok(Some(Operation {
+                kind: OperationKind::Rebase,
+                start: self.read_start(&state.join("head-name"))?,
+            }));
+        }
+        Ok(None)
     }
 
     /// The counts of the branch against its upstream, or `None` when it has no upstream.
@@ -133,6 +156,21 @@ impl Repo {
             return Ok(short.to_string());
         }
         Ok(self.repo.find_object(commit)?.id().shorten()?.to_string())
+    }
+
+    /// The branch in a state file of git, such as `head-name`, without `refs/heads/`.
+    /// It is `None` for a detached HEAD or a missing file. This ports the function
+    /// `get_branch` in `wt-status.c` of git.
+    fn read_start(&self, file: &Path) -> Result<Option<Start>, Error> {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            return Ok(None);
+        };
+        let text = text.trim_end_matches('\n');
+        if text == "detached HEAD" {
+            return Ok(None);
+        }
+        let branch = text.strip_prefix("refs/heads/").unwrap_or(text);
+        Ok(Some(Start::Branch(branch.to_string())))
     }
 
     /// The number of commits that `tip` reaches and `base` does not reach.

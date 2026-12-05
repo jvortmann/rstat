@@ -14,6 +14,9 @@ pub struct Status {
     /// Where HEAD is when it points at a commit and not at a branch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detached: Option<Detached>,
+    /// An operation that stopped before its end, such as a rebase.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub operation: Option<Operation>,
     /// The commits ahead of and behind the upstream of the branch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub upstream: Option<Upstream>,
@@ -29,6 +32,30 @@ pub enum Detached {
     At(String),
     /// HEAD moved on from the commit of the last checkout.
     From(String),
+}
+
+/// An operation in progress. Decision record 0005 gives the rules.
+#[derive(Debug, Serialize)]
+pub struct Operation {
+    pub kind: OperationKind,
+    /// Where the operation started, when the repository records it.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub start: Option<Start>,
+}
+
+/// Where an operation started. The JSON has the field `branch`.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Start {
+    /// The branch that the operation started on.
+    Branch(String),
+}
+
+/// The kind of an operation in progress.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OperationKind {
+    Rebase,
 }
 
 /// The counts of commits against the upstream, as of the last fetch.

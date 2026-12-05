@@ -268,6 +268,42 @@ fn a_detached_head_that_moved_on_shows_where_it_came_from() {
 }
 
 #[test]
+fn a_rebase_of_a_branch_shows_the_operation_and_the_branch() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "side"]);
+    repo.stop_in(&["rebase", "main"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "rebase", "branch": "side" })
+    );
+}
+
+#[test]
+fn a_rebase_with_the_apply_backend_shows_the_operation_and_the_branch() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "side"]);
+    repo.stop_in(&["rebase", "--apply", "main"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "rebase", "branch": "side" })
+    );
+}
+
+#[test]
+fn a_rebase_of_a_detached_head_shows_no_branch() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "--detach", "side"]);
+    repo.stop_in(&["rebase", "main"]);
+
+    assert_eq!(
+        status_json(repo.path())["operation"],
+        json!({ "kind": "rebase" })
+    );
+}
+
+#[test]
 fn a_repository_before_its_first_commit_gives_no_output() {
     let repo = Repo::init("main");
 
@@ -375,6 +411,35 @@ fn bare_rstat_shows_where_a_detached_head_that_moved_on_came_from() {
 }
 
 #[test]
+fn bare_rstat_shows_the_branch_that_a_rebase_rebases() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "side"]);
+    repo.stop_in(&["rebase", "main"]);
+
+    rstat_in(repo.path()).assert().success().stdout(concat!(
+        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[33m%}%}no branch, rebasing side%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b[31m%}%}Ϟ%{%{\x1b(B\x1b[m%}%}",
+        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+    ));
+}
+
+#[test]
+fn bare_rstat_shows_the_detached_name_that_a_rebase_rebases() {
+    let repo = diverged();
+    repo.git(&["switch", "--quiet", "--detach", "side"]);
+    repo.stop_in(&["rebase", "main"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[no branch, rebasing detached HEAD refs/heads/side][Ϟ]\n");
+}
+
+#[test]
 fn bare_rstat_before_the_first_commit_gives_no_output() {
     let repo = Repo::init("main");
 
@@ -427,6 +492,18 @@ fn with_each_change() -> Repo {
     repo.write("changed.txt", "changed\n");
     repo.write("staged.txt", "staged\n");
     repo.git(&["add", "staged.txt"]);
+    repo
+}
+
+/// A repository from `started`, where `side` and `main` each change `kept.txt`
+/// in another way. HEAD is on `main`.
+fn diverged() -> Repo {
+    let repo = started();
+    diverge(
+        &repo,
+        |side| side.write("kept.txt", "side\n"),
+        |main| main.write("kept.txt", "main\n"),
+    );
     repo
 }
 

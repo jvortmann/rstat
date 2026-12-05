@@ -93,6 +93,12 @@ impl Repo {
         );
     }
 
+    /// Runs a git operation, such as a rebase, and panics when it does not stop.
+    pub fn stop_in(&self, args: &[&str]) {
+        let output = self.run_git(args);
+        assert!(!output.status.success(), "git {args:?} did not stop");
+    }
+
     /// Runs git in the repository and returns its output without the end of line.
     pub fn git_output(&self, args: &[&str]) -> String {
         let output = self.run_git(args);
