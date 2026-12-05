@@ -1590,6 +1590,7 @@ dependencies = [
  "assert_cmd",
  "clap",
  "gix",
+ "libc",
  "predicates",
  "serde",
  "serde_json",

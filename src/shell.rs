@@ -1,6 +1,8 @@
-//! The shell adapters. Each one marks the escape codes of the prompt line for one shell.
+//! The shell adapters. Each adapter writes the escape codes of the prompt line for one shell or a
+//! terminal. It adds the markers that its target needs.
 
 use std::fmt::Write;
+use std::io::IsTerminal;
 
 use crate::style::Code;
 
@@ -29,6 +31,17 @@ impl Shell for Zsh {
     }
 }
 
+/// Picks the adapter when no `--shell` is given. Decision record 0006 gives the rules.
+pub fn detect() -> &'static dyn Shell {
+    if std::io::stdout().is_terminal() {
+        return &Ansi;
+    }
+    match parent_name().as_deref() {
+        Some("zsh") => &Zsh,
+        _ => &Ansi,
+    }
+}
+
 /// A terminal, which needs no markers.
 pub struct Ansi;
 
@@ -38,4 +51,31 @@ impl Shell for Ansi {
             let _ = write!(line, "{code}");
         }
     }
+}
+
+/// The name of the program of the parent process, such as `zsh`, read without a new process.
+#[cfg(target_os = "linux")]
+fn parent_name() -> Option<String> {
+    let parent = std::os::unix::process::parent_id();
+    let name = std::fs::read_to_string(format!("/proc/{parent}/comm")).ok()?;
+    Some(name.trim_end().to_owned())
+}
+
+/// The name of the program of the parent process, such as `zsh`, read without a new process.
+#[cfg(target_os = "macos")]
+fn parent_name() -> Option<String> {
+    let parent = libc::c_int::try_from(std::os::unix::process::parent_id()).ok()?;
+    let mut name = [0u8; 64];
+    // SAFETY: `proc_name` copies 32 bytes and refuses a buffer smaller than that. `name` has room
+    // for 64 bytes, and the call returns the name length, or 0 on an error.
+    let written = unsafe { libc::proc_name(parent, name.as_mut_ptr().cast(), name.len() as u32) };
+    let written = usize::try_from(written)
+        .ok()
+        .filter(|&written| written > 0)?;
+    String::from_utf8(name[..written].to_vec()).ok()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn parent_name() -> Option<String> {
+    None
 }

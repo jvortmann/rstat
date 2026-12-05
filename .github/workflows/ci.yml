@@ -15,4 +15,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
+      # The tests of the shell detection start zsh.
+      - run: sudo apt-get update && sudo apt-get install --yes zsh
       - run: cargo test

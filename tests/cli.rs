@@ -6,7 +6,7 @@ use std::path::Path;
 use predicates::prelude::*;
 use serde_json::json;
 
-use support::{Repo, rstat_in};
+use support::{Repo, rstat_in, zsh_in, zsh_in_terminal};
 
 #[test]
 fn prints_its_version() {
@@ -427,20 +427,24 @@ fn rstat_starts_no_git_process() {
 fn bare_rstat_prints_each_mark_with_the_colors_of_the_zsh_prompt() {
     let repo = with_each_change();
 
-    rstat_in(repo.path()).assert().success().stdout(concat!(
-        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[36m%}%}↑1%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[31m%}%}↓1%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[31m%}%}Ϟ%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[31m%}%}•%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[34m%}%}•%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[33m%}%}•%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[32m%}%}•%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
-    ));
+    rstat_in(repo.path())
+        .args(["--shell", "zsh"])
+        .assert()
+        .success()
+        .stdout(concat!(
+            "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[36m%}%}↑1%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[31m%}%}↓1%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[31m%}%}Ϟ%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[31m%}%}•%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[34m%}%}•%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[33m%}%}•%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[32m%}%}•%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+        ));
 }
 
 #[test]
@@ -455,11 +459,10 @@ fn the_no_color_option_prints_the_marks_without_color_codes() {
 }
 
 #[test]
-fn the_ansi_shell_prints_each_mark_with_plain_color_codes() {
+fn the_ansi_shell_prints_each_mark_with_plain_color_codes_also_from_zsh() {
     let repo = with_each_change();
 
-    rstat_in(repo.path())
-        .args(["--shell", "ansi"])
+    zsh_in(repo.path(), r#"print -r -- "$($RSTAT --shell ansi)""#)
         .assert()
         .success()
         .stdout(concat!(
@@ -479,14 +482,57 @@ fn the_ansi_shell_prints_each_mark_with_plain_color_codes() {
 }
 
 #[test]
-fn bare_rstat_in_a_clean_repository_prints_only_the_branch() {
+fn bare_rstat_in_a_pipe_from_a_program_that_is_not_zsh_prints_plain_color_codes() {
     let repo = started();
 
     rstat_in(repo.path()).assert().success().stdout(concat!(
-        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+        "\x1b(B\x1b[m[\x1b(B\x1b[m",
+        "\x1b(B\x1b[m\x1b[1mmain\x1b(B\x1b[m",
+        "\x1b(B\x1b[m]\x1b(B\x1b[m\n",
     ));
+}
+
+#[test]
+fn bare_rstat_in_a_zsh_command_substitution_prints_the_zsh_markers() {
+    let repo = started();
+
+    zsh_in(repo.path(), r#"print -r -- "$($RSTAT)""#)
+        .assert()
+        .success()
+        .stdout(concat!(
+            "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+        ));
+}
+
+#[test]
+fn bare_rstat_on_a_terminal_prints_plain_color_codes_also_from_zsh() {
+    let repo = started();
+
+    assert_eq!(
+        zsh_in_terminal(repo.path(), "$RSTAT; :"),
+        concat!(
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b(B\x1b[m\x1b[1mmain\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m\r\n",
+        )
+    );
+}
+
+#[test]
+fn bare_rstat_in_a_clean_repository_prints_only_the_branch() {
+    let repo = started();
+
+    rstat_in(repo.path())
+        .args(["--shell", "zsh"])
+        .assert()
+        .success()
+        .stdout(concat!(
+            "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%{\x1b[1m%}%}main%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+        ));
 }
 
 #[test]
@@ -495,14 +541,18 @@ fn bare_rstat_shows_a_detached_head_in_yellow() {
     repo.git(&["switch", "--quiet", "--detach", "HEAD~1"]);
     let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
 
-    rstat_in(repo.path()).assert().success().stdout(format!(
-        concat!(
-            "%{{%{{\x1b(B\x1b[m%}}%}}[%{{%{{\x1b(B\x1b[m%}}%}}",
-            "%{{%{{\x1b[33m%}}%}}HEAD detached at {}%{{%{{\x1b(B\x1b[m%}}%}}",
-            "%{{%{{\x1b(B\x1b[m%}}%}}]%{{%{{\x1b(B\x1b[m%}}%}}\n",
-        ),
-        commit
-    ));
+    rstat_in(repo.path())
+        .args(["--shell", "zsh"])
+        .assert()
+        .success()
+        .stdout(format!(
+            concat!(
+                "%{{%{{\x1b(B\x1b[m%}}%}}[%{{%{{\x1b(B\x1b[m%}}%}}",
+                "%{{%{{\x1b[33m%}}%}}HEAD detached at {}%{{%{{\x1b(B\x1b[m%}}%}}",
+                "%{{%{{\x1b(B\x1b[m%}}%}}]%{{%{{\x1b(B\x1b[m%}}%}}\n",
+            ),
+            commit
+        ));
 }
 
 #[test]
@@ -512,14 +562,18 @@ fn bare_rstat_shows_where_a_detached_head_that_moved_on_came_from() {
     let commit = repo.git_output(&["rev-parse", "--short", "HEAD"]);
     repo.git(&["commit", "--quiet", "--allow-empty", "--message", "Moved"]);
 
-    rstat_in(repo.path()).assert().success().stdout(format!(
-        concat!(
-            "%{{%{{\x1b(B\x1b[m%}}%}}[%{{%{{\x1b(B\x1b[m%}}%}}",
-            "%{{%{{\x1b[33m%}}%}}HEAD detached from {}%{{%{{\x1b(B\x1b[m%}}%}}",
-            "%{{%{{\x1b(B\x1b[m%}}%}}]%{{%{{\x1b(B\x1b[m%}}%}}\n",
-        ),
-        commit
-    ));
+    rstat_in(repo.path())
+        .args(["--shell", "zsh"])
+        .assert()
+        .success()
+        .stdout(format!(
+            concat!(
+                "%{{%{{\x1b(B\x1b[m%}}%}}[%{{%{{\x1b(B\x1b[m%}}%}}",
+                "%{{%{{\x1b[33m%}}%}}HEAD detached from {}%{{%{{\x1b(B\x1b[m%}}%}}",
+                "%{{%{{\x1b(B\x1b[m%}}%}}]%{{%{{\x1b(B\x1b[m%}}%}}\n",
+            ),
+            commit
+        ));
 }
 
 #[test]
@@ -528,14 +582,18 @@ fn bare_rstat_shows_the_branch_that_a_rebase_rebases() {
     repo.git(&["switch", "--quiet", "side"]);
     repo.stop_in(&["rebase", "main"]);
 
-    rstat_in(repo.path()).assert().success().stdout(concat!(
-        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[33m%}%}no branch, rebasing side%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b[31m%}%}Ϟ%{%{\x1b(B\x1b[m%}%}",
-        "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
-    ));
+    rstat_in(repo.path())
+        .args(["--shell", "zsh"])
+        .assert()
+        .success()
+        .stdout(concat!(
+            "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[33m%}%}no branch, rebasing side%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}[%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b[31m%}%}Ϟ%{%{\x1b(B\x1b[m%}%}",
+            "%{%{\x1b(B\x1b[m%}%}]%{%{\x1b(B\x1b[m%}%}\n",
+        ));
 }
 
 #[test]

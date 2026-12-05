@@ -66,7 +66,8 @@ fn style(no_color: bool) -> Style {
 fn shell(name: Option<ShellName>) -> &'static dyn Shell {
     match name {
         Some(ShellName::Ansi) => &Ansi,
-        Some(ShellName::Zsh) | None => &Zsh,
+        Some(ShellName::Zsh) => &Zsh,
+        None => rstat::shell::detect(),
     }
 }
 

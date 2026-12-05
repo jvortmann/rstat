@@ -1,7 +1,10 @@
 //! Test support: throwaway repositories and a `rstat` command that runs in them.
 
+use std::fs::File;
+use std::io::Read;
+use std::os::fd::FromRawFd;
 use std::path::Path;
-use std::process::{Command as StdCommand, Output};
+use std::process::{Command as StdCommand, Output, Stdio};
 
 use assert_cmd::Command;
 use tempfile::TempDir;
@@ -146,6 +149,70 @@ pub fn rstat_in(dir: &Path) -> Command {
         rstat.env_remove(key);
     }
     rstat
+}
+
+/// zsh with no startup files, which runs `script` in `dir`. `$RSTAT` holds the path of
+/// the `rstat` binary.
+pub fn zsh_in(dir: &Path, script: &str) -> Command {
+    Command::from_std(zsh_command(dir, script))
+}
+
+/// Runs `zsh_in` with its output on a new terminal, and returns what the terminal shows.
+/// The terminal turns each `\n` into `\r\n`.
+pub fn zsh_in_terminal(dir: &Path, script: &str) -> String {
+    let (mut terminal, output) = open_terminal();
+    let mut zsh = zsh_command(dir, script);
+    zsh.stdin(Stdio::null())
+        .stdout(output.try_clone().unwrap())
+        .stderr(output);
+    let mut child = zsh.spawn().unwrap();
+    // The read ends when no process holds the output side, so close the copies of the test.
+    drop(zsh);
+    let mut shown = Vec::new();
+    let mut buffer = [0; 4096];
+    // After the last write, macOS gives 0 bytes and Linux gives the error EIO.
+    loop {
+        match terminal.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(count) => shown.extend_from_slice(&buffer[..count]),
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(error) if error.raw_os_error() == Some(libc::EIO) => break,
+            Err(error) => panic!("cannot read the terminal: {error}"),
+        }
+    }
+    assert!(child.wait().unwrap().success(), "zsh failed");
+    String::from_utf8(shown).unwrap()
+}
+
+fn zsh_command(dir: &Path, script: &str) -> StdCommand {
+    let mut zsh = StdCommand::new("zsh");
+    isolate(&mut zsh);
+    zsh.args(["-f", "+Z", "-c", script])
+        .env("RSTAT", assert_cmd::cargo::cargo_bin("rstat"))
+        .current_dir(dir);
+    zsh
+}
+
+/// Opens a pseudo-terminal. It returns the side that a terminal reads, and the side that
+/// a program writes its output to.
+fn open_terminal() -> (File, File) {
+    let (mut terminal, mut output) = (0, 0);
+    let (name, settings, size) = (
+        std::ptr::null_mut::<libc::c_char>(),
+        std::ptr::null_mut::<libc::termios>(),
+        std::ptr::null_mut::<libc::winsize>(),
+    );
+    // SAFETY: `openpty` writes two new file descriptors. It reads no name, settings or size.
+    let result = unsafe { libc::openpty(&mut terminal, &mut output, name, settings, size) };
+    assert_eq!(result, 0, "openpty failed");
+    for fd in [terminal, output] {
+        // A process that another test starts must not keep the terminal open.
+        // SAFETY: `fcntl` only sets a flag on a file descriptor that `openpty` opened.
+        let result = unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+        assert_eq!(result, 0, "fcntl failed");
+    }
+    // SAFETY: the two file descriptors are new, and nothing else owns them.
+    unsafe { (File::from_raw_fd(terminal), File::from_raw_fd(output)) }
 }
 
 /// Keeps a repository around the test run, such as one that runs a hook, out of the tests.
