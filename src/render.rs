@@ -32,7 +32,7 @@ pub fn prompt(status: &Status, color: bool) -> String {
         ),
         None => colors.paint(
             shell,
-            colors.bold,
+            colors.branch,
             status.branch.as_deref().unwrap_or_default(),
         ),
     };
@@ -40,7 +40,7 @@ pub fn prompt(status: &Status, color: bool) -> String {
     let mut marks = String::new();
     if let Some(upstream) = &status.upstream {
         if upstream.ahead > 0 {
-            marks += &colors.paint(shell, colors.cyan, &format!("↑{}", upstream.ahead));
+            marks += &colors.paint(shell, colors.ahead, &format!("↑{}", upstream.ahead));
         }
         if upstream.behind > 0 {
             marks += &colors.paint(shell, colors.red, &format!("↓{}", upstream.behind));
@@ -50,9 +50,9 @@ pub fn prompt(status: &Status, color: bool) -> String {
     let flags = [
         (changes.conflict, colors.red, "Ϟ"),
         (changes.deleted, colors.red, "•"),
-        (changes.untracked, colors.blue, "•"),
+        (changes.untracked, colors.untracked, "•"),
         (changes.changed, colors.yellow, "•"),
-        (changes.staged, colors.green, "•"),
+        (changes.staged, colors.staged, "•"),
     ];
     for (set, color, mark) in flags {
         if set {
@@ -95,12 +95,12 @@ fn detached_text(detached: &Detached, operation: &Option<Operation>) -> String {
 /// The codes that start and end each part of the prompt line.
 struct Colors {
     reset: &'static [Code],
-    bold: &'static [Code],
+    branch: &'static [Code],
     red: &'static [Code],
-    green: &'static [Code],
+    staged: &'static [Code],
     yellow: &'static [Code],
-    blue: &'static [Code],
-    cyan: &'static [Code],
+    untracked: &'static [Code],
+    ahead: &'static [Code],
 }
 
 impl Colors {
@@ -128,20 +128,20 @@ impl Colors {
 /// The colors of the dots `colors` file.
 const XTERM: Colors = Colors {
     reset: &[Code::Reset],
-    bold: &[Code::Reset, Code::Bold],
+    branch: &[Code::Reset, Code::Bold],
     red: &[Code::Color(1)],
-    green: &[Code::Color(2)],
+    staged: &[Code::Color(2)],
     yellow: &[Code::Color(3)],
-    blue: &[Code::Color(4)],
-    cyan: &[Code::Color(6)],
+    untracked: &[Code::Color(4)],
+    ahead: &[Code::Color(6)],
 };
 
 const NO_COLOR: Colors = Colors {
     reset: &[],
-    bold: &[],
+    branch: &[],
     red: &[],
-    green: &[],
+    staged: &[],
     yellow: &[],
-    blue: &[],
-    cyan: &[],
+    untracked: &[],
+    ahead: &[],
 };
