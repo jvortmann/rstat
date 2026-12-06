@@ -15,13 +15,13 @@ impl Adapter for Git {
         let repo = folder
             .git()?
             .expect("detection calls status only after applies");
-        core(repo)
+        core(repo, Workspace::Plain)
     }
 }
 
-/// The core of the status of a git repository.
+/// The core of the status of a git repository, with `workspace` as its kind of workspace.
 /// It is `None` before the first commit.
-fn core(repo: &git::Repo) -> Result<Option<Status>, Error> {
+fn core(repo: &git::Repo, workspace: Workspace) -> Result<Option<Status>, Error> {
     if repo.is_unborn()? {
         return Ok(None);
     }
@@ -32,7 +32,7 @@ fn core(repo: &git::Repo) -> Result<Option<Status>, Error> {
     };
     Ok(Some(Status {
         vcs: Vcs::Git,
-        workspace: Some(Workspace::Plain),
+        workspace: Some(workspace),
         branch,
         detached,
         operation: repo.operation()?,
