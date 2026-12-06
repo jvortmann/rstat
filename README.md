@@ -51,8 +51,10 @@ The first group is the target. It starts with `⧓`, the mark of GitButler mode 
 The second group is the workspace:
 
 - `⧉N` stacks and `⑂N` lanes (blue).
-- `#N` lanes with an open or a draft pull request (green). The count comes from the PR cache of GitButler.
+- `#N` lanes with an open or a draft pull request (green). The count comes from the PR cache of GitButler. **Experimental**, see below.
 - `↑N` lane commits that their remote branches do not have (cyan).
+
+**Experimental: pull requests.** The PR info is experimental, because rstat reads the internal cache of GitButler directly: the table `forge_reviews` in `.git/gitbutler/but.sqlite`. This is for speed, and rstat stays self-contained. The read takes under 1 ms, while a run of `but` costs about 35 ms and needs `but` installed. A future GitButler release can change that table. Then rstat shows no PR info, because its checks make the read fail soft, and nothing else breaks.
 
 A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group, before the target group. Decision record 0012 gives the rules.
 
@@ -108,7 +110,7 @@ Schema, version 1. A field that does not apply is absent, never null or zero.
   - `remote`: the remote branch, such as `origin/lane-a`. Absent when there is none.
   - `conflicted`: the commits of `count` that GitButler marked as conflicted.
   - `commits`: the 8 newest commits, newest first, each with `id`, `title` and `conflicted`.
-  - `pr`: the pull request of the lane, with `number`, `title`, `url`, `state` (`open`, `draft`, `closed` or `merged`) and `last_sync_at`. It comes from the PR cache of GitButler in `.git/gitbutler/but.sqlite`. rstat opens it read-only, so the data is as old as the last sync. `last_sync_at` is local time with no zone, as GitButler writes it. Absent when the lane has no pull request, or when rstat cannot read the cache. Decision record 0011 has the details.
+  - `pr`: the pull request of the lane (**experimental**, see "Experimental: pull requests" under "In a GitButler workspace"), with `number`, `title`, `url`, `state` (`open`, `draft`, `closed` or `merged`) and `last_sync_at`. It comes from the PR cache of GitButler in `.git/gitbutler/but.sqlite`. rstat opens it read-only, so the data is as old as the last sync. `last_sync_at` is local time with no zone, as GitButler writes it. Absent when the lane has no pull request, or when rstat cannot read the cache. Decision record 0011 has the details.
 
 Outside a repository, and before the first commit: no output, exit 0. The records in `docs/decisions/` hold the details.
 
