@@ -115,14 +115,15 @@ impl Default for Style {
 
 impl Style {
     /// The default style with the icons of a Nerd Font for the stacks, the lanes and the
-    /// pull requests. Decision record 0013 gives the rules.
+    /// pull requests. Each icon has a space after it, because some fonts draw an icon wider
+    /// than its cell, and the icon then covers the count. Decision record 0013 gives the rules.
     pub fn nerd_font() -> Self {
         let default = Style::default();
         Style {
             symbols: Symbols {
-                stacks: "\u{ebd2}".into(),
-                lanes: "\u{f418}".into(),
-                pull_requests: "\u{f407}".into(),
+                stacks: "\u{ebd2} ".into(),
+                lanes: "\u{f418} ".into(),
+                pull_requests: "\u{f407} ".into(),
                 ..default.symbols
             },
             ..default

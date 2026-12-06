@@ -913,7 +913,7 @@ fn with_a_lane() -> Repo {
 const DEFAULT_LINE: &str = "[⧓ ◎ main][⧉1 ⑂1 ↑1]\n";
 
 /// The prompt line of `a_gitbutler_workspace` with no color, with the icons of a Nerd Font.
-const NERD_FONT_LINE: &str = "[⧓ ◎ main][\u{ebd2}1 \u{f418}1 ↑1]\n";
+const NERD_FONT_LINE: &str = "[⧓ ◎ main][\u{ebd2} 1 \u{f418} 1 ↑1]\n";
 
 /// Runs `rstat --no-color` and returns its output.
 fn prompt_line(rstat: &mut assert_cmd::Command) -> String {

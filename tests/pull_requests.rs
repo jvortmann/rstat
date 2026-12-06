@@ -207,7 +207,7 @@ fn the_nerd_font_setting_shows_nerd_font_icons_for_the_stacks_the_lanes_and_the_
         .arg("--no-color")
         .assert()
         .success()
-        .stdout("[⧓ ◎ main][\u{ebd2}2 \u{f418}2 \u{f407}1 ↑2]\n");
+        .stdout("[⧓ ◎ main][\u{ebd2} 2 \u{f418} 2 \u{f407} 1 ↑2]\n");
 }
 
 #[test]
