@@ -158,6 +158,27 @@ fn the_vcs_setting_in_the_environment_wins_over_the_repository_one() {
 }
 
 #[test]
+fn the_vcs_setting_gitbutler_falls_back_to_plain_git_with_a_note_where_it_does_not_apply() {
+    let note = "rstat.vcs is gitbutler, but the gitbutler adapter does not apply to this \
+                repository. rstat uses auto.";
+    // The repository, the workspace and the notes that rstat reports.
+    let cases = [
+        (with_a_lane(), "plain", json!([note])),
+        (a_gitbutler_workspace(), "gitbutler", json!(null)),
+    ];
+    for (repo, workspace, notes) in cases {
+        repo.git(&["config", "rstat.vcs", "gitbutler"]);
+
+        let status = status_json(repo.path());
+
+        assert_eq!(
+            (&status["workspace"], &status["notes"]),
+            (&json!(workspace), &notes)
+        );
+    }
+}
+
+#[test]
 fn rstat_starts_no_but_process_in_a_gitbutler_workspace() {
     let repo = with_a_lane()
         .gitbutler_project("refs/heads/main")

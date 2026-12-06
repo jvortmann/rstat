@@ -42,5 +42,6 @@ pub(super) fn core(repo: &git::Repo, workspace: Workspace) -> Result<Option<Stat
         operation: repo.operation()?,
         upstream: repo.upstream()?,
         changes: repo.changes()?,
+        notes: Vec::new(),
     }))
 }

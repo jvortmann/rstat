@@ -58,22 +58,30 @@ impl<'a> Folder<'a> {
 
 /// Walks up from `start`. In each folder, it uses the adapter that the setting
 /// `rstat.vcs` names, when that adapter applies. Otherwise it asks the adapters in
-/// their order, the most specific first, and uses the first that applies.
+/// their order, the most specific first, and uses the first that applies. Then the
+/// status gets a note when the named adapter did not apply.
 pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>, Error> {
     for path in start.ancestors() {
         let folder = Folder::new(path);
         let setting = folder.vcs_setting()?;
+        let mut notes = Vec::new();
         let forced = adapters
             .iter()
             .find(|adapter| Some(adapter.name()) == setting.as_deref());
-        if let Some(adapter) = forced
-            && adapter.applies(&folder)?
-        {
-            return adapter.status(&folder);
+        if let Some(adapter) = forced {
+            if adapter.applies(&folder)? {
+                return adapter.status(&folder);
+            }
+            notes.push(format!(
+                "{VCS_SETTING} is {0}, but the {0} adapter does not apply to this repository. \
+                 rstat uses auto.",
+                adapter.name()
+            ));
         }
         for adapter in adapters {
             if adapter.applies(&folder)? {
-                return adapter.status(&folder);
+                let status = adapter.status(&folder)?;
+                return Ok(status.map(|status| Status { notes, ..status }));
             }
         }
     }

@@ -26,6 +26,10 @@ pub struct Status {
     pub upstream: Option<Upstream>,
     /// The kinds of change in the files.
     pub changes: Changes,
+    /// Sentences for a person, such as why `rstat` did not use the adapter that the
+    /// setting `rstat.vcs` names.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
 }
 
 /// Where a detached HEAD is, with the name of a commit.
