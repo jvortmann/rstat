@@ -66,6 +66,59 @@ fn in_single_branch_mode_the_branch_of_head_tops_the_only_stack() {
     );
 }
 
+#[test]
+fn each_lane_lists_its_own_commits_newest_first_with_their_ids_and_titles() {
+    let repo = four_lanes_in_three_stacks();
+    let commit =
+        |rev: &str, title: &str| json!([repo.git_output(&["rev-parse", "--short", rev]), title]);
+
+    assert_eq!(
+        commits_with(&stacks_of(repo.path()), &["id", "title"]),
+        json!([
+            [[commit("lane-d", "d.txt")], [commit("lane-a", "a.txt")]],
+            [[
+                commit("lane-b", "b3.txt"),
+                commit("lane-b~1", "b2.txt"),
+                commit("lane-b~2", "b1.txt")
+            ]],
+            [[commit("lane-c", "c.txt")]]
+        ])
+    );
+}
+
+#[test]
+fn a_lane_lists_only_its_8_newest_commits_and_counts_them_all() {
+    let mut repo = Repo::init("main").commit("README").lane("lane-a", "01.txt");
+    for number in 2..=10 {
+        repo = repo.commit(&format!("{number:02}.txt"));
+    }
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    let stacks = stacks_of(repo.path());
+
+    assert_eq!(
+        (
+            lanes_with(&stacks, &["count"]),
+            commits_with(&stacks, &["title"])
+        ),
+        (
+            json!([[[10]]]),
+            json!([[[
+                ["10.txt"],
+                ["09.txt"],
+                ["08.txt"],
+                ["07.txt"],
+                ["06.txt"],
+                ["05.txt"],
+                ["04.txt"],
+                ["03.txt"]
+            ]]])
+        )
+    );
+}
+
 /// The workspace of the research, section 2: 4 lanes in 3 stacks, with the target `main`.
 /// `lane-d` sits on `lane-a`, so `git rev-list --count main..lane-d` gives 2.
 fn four_lanes_in_three_stacks() -> Repo {
@@ -87,6 +140,17 @@ fn four_lanes_in_three_stacks() -> Repo {
 /// The lanes of each stack in `stacks`, each lane as the list of its values for `fields`.
 fn lanes_with(stacks: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
     each_lane(stacks, |lane| values_of(lane, fields))
+}
+
+/// The commits of each lane of each stack in `stacks`, each commit as the list of its
+/// values for `fields`.
+fn commits_with(stacks: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
+    each_lane(stacks, |lane| {
+        list(&lane["commits"], "commits")
+            .iter()
+            .map(|commit| values_of(commit, fields))
+            .collect()
+    })
 }
 
 /// The stacks of `stacks`, with `of_lane` of each lane in place of the lane.

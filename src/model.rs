@@ -139,4 +139,15 @@ pub struct Lane {
     pub name: String,
     /// The commits of the lane that the target and the lanes below it do not have.
     pub count: usize,
+    /// The newest of those commits, newest first. Decision record 0009 gives the limit.
+    pub commits: Vec<Commit>,
+}
+
+/// A commit of a lane.
+#[derive(Debug, Serialize)]
+pub struct Commit {
+    /// The short id.
+    pub id: String,
+    /// The first line of the message.
+    pub title: String,
 }

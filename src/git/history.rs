@@ -1,5 +1,7 @@
 //! Reads of the commit graph: the local branches, the parents of a commit and walks.
 
+use gix::prelude::ObjectIdExt;
+
 use super::{Error, Repo};
 
 /// The id of a commit.
@@ -13,7 +15,26 @@ pub struct Branch {
     pub tip: CommitId,
 }
 
+/// The facts of one commit.
+pub struct CommitFacts {
+    /// The first line of the message.
+    pub title: String,
+}
+
 impl Repo {
+    /// The facts of `commit`.
+    pub fn commit_facts(&self, commit: CommitId) -> Result<CommitFacts, Error> {
+        let commit = self.repo.find_commit(commit.0)?;
+        Ok(CommitFacts {
+            title: commit.message()?.summary().to_string(),
+        })
+    }
+
+    /// The short id of `commit`, as `git rev-parse --short` gives it.
+    pub fn short_id(&self, commit: CommitId) -> Result<String, Error> {
+        Ok(commit.0.attach(&self.repo).shorten()?.to_string())
+    }
+
     /// The commit that HEAD points to.
     pub fn head_commit(&self) -> Result<CommitId, Error> {
         Ok(CommitId(self.repo.head_id()?.detach()))

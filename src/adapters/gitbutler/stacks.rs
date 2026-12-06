@@ -5,10 +5,14 @@ use std::collections::HashSet;
 use super::{TARGET_KEY, WORKSPACE_BRANCHES};
 use crate::Error;
 use crate::git::{Branch, CommitId, Repo};
-use crate::model::{Lane, Stack};
+use crate::model::{Commit, Lane, Stack};
 
 /// The branches of GitButler that are no lane, such as `gitbutler/workspace`.
 const TECHNICAL_BRANCHES: &str = "gitbutler/";
+
+/// The most commits that the JSON lists for one lane, as the sidebar of the app shows.
+/// The plan keeps this limit as an open question.
+const COMMITS_PER_LANE: usize = 8;
 
 /// The stacks of the workspace in `repo`, or `None` when the target is unknown.
 pub fn read(repo: &Repo) -> Result<Option<Vec<Stack>>, Error> {
@@ -111,8 +115,17 @@ fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> R
     let mut hidden = vec![target];
     hidden.extend(lower);
     let commits = repo.commits_between(branch.tip, &hidden)?;
+    let mut listed = Vec::new();
+    for commit in commits.iter().take(COMMITS_PER_LANE) {
+        let facts = repo.commit_facts(*commit)?;
+        listed.push(Commit {
+            id: repo.short_id(*commit)?,
+            title: facts.title,
+        });
+    }
     Ok(Lane {
         name: branch.name.clone(),
         count: commits.len(),
+        commits: listed,
     })
 }
