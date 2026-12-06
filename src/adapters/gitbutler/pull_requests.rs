@@ -25,9 +25,11 @@ pub fn add(repo: &Repo, stacks: &mut [Stack]) {
     if stacks.is_empty() {
         return;
     }
-    let Ok(rows) = read(&repo.common_dir().join(CACHE)) else {
+    let Ok(mut rows) = read(&repo.common_dir().join(CACHE)) else {
         return;
     };
+    let remotes = remote_repositories(repo);
+    rows.retain(|row| is_from_a_remote(row, &remotes));
     for lane in stacks.iter_mut().flat_map(|stack| stack.lanes.iter_mut()) {
         let key = remote_branch_name(repo, &lane.name);
         lane.pr = rows
@@ -38,21 +40,12 @@ pub fn add(repo: &Repo, stacks: &mut [Stack]) {
     }
 }
 
-/// The name that the PR cache gives the branch of the lane `lane`: the short name of
-/// `branch.<lane>.merge`, else the name of the lane.
-fn remote_branch_name(repo: &Repo, lane: &str) -> String {
-    match repo.config_value(&format!("branch.{lane}.merge")) {
-        Some(merge) => merge
-            .strip_prefix("refs/heads/")
-            .unwrap_or(&merge)
-            .to_string(),
-        None => lane.to_string(),
-    }
-}
-
 /// A row of the table `forge_reviews`.
 struct Row {
     source_branch: String,
+    /// The URL of the fork that the pull request comes from, or `None` when it comes from
+    /// a branch of the repository.
+    fork: Option<String>,
     pr: PullRequest,
 }
 
@@ -69,31 +62,44 @@ fn read(path: &Path) -> rusqlite::Result<Vec<Row>> {
     }
     let mut select = db.prepare(
         "SELECT number, title, html_url, last_sync_at, source_branch, merged_at, closed_at, \
-         draft FROM forge_reviews WHERE struct_version = ?1",
+         draft, head_repo_is_fork, repository_https_url, repository_ssh_url \
+         FROM forge_reviews WHERE struct_version = ?1",
     )?;
     let rows = select.query_map([STRUCT_VERSION], |row| {
         Ok(Row {
-            source_branch: row.get(4)?,
+            source_branch: row.get("source_branch")?,
+            fork: fork(row)?,
             pr: PullRequest {
-                number: row.get(0)?,
-                title: row.get(1)?,
-                url: row.get(2)?,
+                number: row.get("number")?,
+                title: row.get("title")?,
+                url: row.get("html_url")?,
                 state: state(row)?,
-                last_sync_at: row.get(3)?,
+                last_sync_at: row.get("last_sync_at")?,
             },
         })
     })?;
     rows.collect()
 }
 
+/// The URL of the fork in `row`: the HTTPS URL, else the SSH URL. It is `None` when the
+/// pull request comes from a branch of the repository.
+fn fork(row: &rusqlite::Row) -> rusqlite::Result<Option<String>> {
+    if !row.get::<_, bool>("head_repo_is_fork")? {
+        return Ok(None);
+    }
+    Ok(row
+        .get::<_, Option<String>>("repository_https_url")?
+        .or(row.get("repository_ssh_url")?))
+}
+
 /// The state of the pull request in `row`: merged when `merged_at` has a value, else closed
 /// when `closed_at` has a value, else draft when `draft` is 1, else open.
 fn state(row: &rusqlite::Row) -> rusqlite::Result<PullRequestState> {
-    Ok(if has_value(row.get_ref(5)?) {
+    Ok(if has_value(row.get_ref("merged_at")?) {
         PullRequestState::Merged
-    } else if has_value(row.get_ref(6)?) {
+    } else if has_value(row.get_ref("closed_at")?) {
         PullRequestState::Closed
-    } else if row.get(7)? {
+    } else if row.get("draft")? {
         PullRequestState::Draft
     } else {
         PullRequestState::Open
@@ -103,4 +109,55 @@ fn state(row: &rusqlite::Row) -> rusqlite::Result<PullRequestState> {
 /// Says whether a column holds a value, and not `NULL`.
 fn has_value(value: ValueRef) -> bool {
     !matches!(value, ValueRef::Null)
+}
+
+/// The owner and the name of the repository of each fetch URL and push URL of the remotes.
+fn remote_repositories(repo: &Repo) -> Vec<(String, String)> {
+    let mut repositories = Vec::new();
+    for remote in repo.remote_names() {
+        for key in ["url", "pushurl"] {
+            if let Some(url) = repo.config_value(&format!("remote.{remote}.{key}"))
+                && let Some(repository) = owner_and_name(&url)
+            {
+                repositories.push(repository);
+            }
+        }
+    }
+    repositories
+}
+
+/// Says whether the pull request in `row` comes from a branch of the repository, or from a
+/// fork that one of `remotes` names.
+fn is_from_a_remote(row: &Row, remotes: &[(String, String)]) -> bool {
+    let Some(fork) = &row.fork else {
+        return true;
+    };
+    owner_and_name(fork).is_some_and(|fork| remotes.contains(&fork))
+}
+
+/// The owner and the name of the repository in the URL `url`, in lowercase, such as
+/// `("owner", "repo")` for `git@github.com:Owner/Repo.git`. It is `None` for a URL with no
+/// host, such as a path.
+fn owner_and_name(url: &str) -> Option<(String, String)> {
+    let path = match url.split_once("://") {
+        Some((_, rest)) => rest.split_once('/')?.1,
+        None => url.split_once(':')?.1,
+    };
+    let path = path.trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, name) = path.rsplit_once('/')?;
+    let owner = owner.rsplit('/').next()?;
+    Some((owner.to_lowercase(), name.to_lowercase()))
+}
+
+/// The name that the PR cache gives the branch of the lane `lane`: the short name of
+/// `branch.<lane>.merge`, else the name of the lane.
+fn remote_branch_name(repo: &Repo, lane: &str) -> String {
+    match repo.config_value(&format!("branch.{lane}.merge")) {
+        Some(merge) => merge
+            .strip_prefix("refs/heads/")
+            .unwrap_or(&merge)
+            .to_string(),
+        None => lane.to_string(),
+    }
 }

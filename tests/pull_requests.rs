@@ -107,6 +107,47 @@ fn of_two_pull_requests_of_one_branch_the_one_with_the_higher_number_wins() {
 }
 
 #[test]
+fn a_pull_request_from_a_fork_needs_a_remote_with_the_owner_and_the_name_of_the_fork() {
+    let repo = lanes(&["lane-a", "lane-b", "lane-c", "lane-d"]);
+    repo.git(&["remote", "add", "origin", "git@github.com:Me/Repo.git"]);
+    repo.git(&[
+        "remote",
+        "add",
+        "upstream",
+        "https://github.com/owner/repo.git",
+    ]);
+    repo.git(&["remote", "add", "mirror", "/nonexistent"]);
+    repo.git(&[
+        "config",
+        "remote.mirror.pushurl",
+        "ssh://git@example.com:22/pusher/repo",
+    ]);
+    cache(
+        &repo,
+        0,
+        &[
+            Row::open(31, "lane-a").of_fork(Some("https://github.com/me/repo.git"), None),
+            Row::open(32, "lane-b").of_fork(Some("https://github.com/someone/repo"), None),
+            Row::open(33, "lane-c").of_fork(None, Some("git@github.com:me/repo.git")),
+            Row::open(34, "lane-d").of_fork(Some("https://github.com/pusher/repo"), None),
+        ],
+    );
+
+    assert_eq!(
+        each_lane(&stacks_of(&repo), |lane| json!([
+            lane["name"],
+            lane["pr"]["number"]
+        ])),
+        json!([
+            [["lane-a", 31]],
+            [["lane-b", null]],
+            [["lane-c", 33]],
+            [["lane-d", 34]]
+        ])
+    );
+}
+
+#[test]
 fn a_cache_that_older_versions_of_gitbutler_must_not_open_gives_no_pull_request() {
     let repo = two_lanes();
     cache(&repo, 1, &[Row::open(31, "lane-a")]);
@@ -171,6 +212,9 @@ struct Row {
     merged_at: Option<&'static str>,
     closed_at: Option<&'static str>,
     struct_version: i64,
+    head_repo_is_fork: bool,
+    repository_https_url: Option<&'static str>,
+    repository_ssh_url: Option<&'static str>,
 }
 
 impl Row {
@@ -183,6 +227,19 @@ impl Row {
             merged_at: None,
             closed_at: None,
             struct_version: 4,
+            head_repo_is_fork: false,
+            repository_https_url: None,
+            repository_ssh_url: None,
+        }
+    }
+
+    /// A PR from a fork, with the HTTPS URL and the SSH URL of the fork.
+    fn of_fork(self, https_url: Option<&'static str>, ssh_url: Option<&'static str>) -> Row {
+        Row {
+            head_repo_is_fork: true,
+            repository_https_url: https_url,
+            repository_ssh_url: ssh_url,
+            ..self
         }
     }
 
@@ -224,8 +281,9 @@ fn cache(repo: &Repo, user_version: i64, rows: &[Row]) {
         db.execute(
             "INSERT INTO forge_reviews (html_url, number, title, labels, draft, source_branch, \
              target_branch, sha, reviewers, unit_symbol, last_sync_at, struct_version, \
-             merged_at, closed_at) \
-             VALUES (?1, ?2, ?3, '[]', ?4, ?5, 'main', 'abc', '[]', '#', ?6, ?7, ?8, ?9)",
+             merged_at, closed_at, head_repo_is_fork, repository_https_url, repository_ssh_url) \
+             VALUES (?1, ?2, ?3, '[]', ?4, ?5, 'main', 'abc', '[]', '#', ?6, ?7, ?8, ?9, ?10, \
+             ?11, ?12)",
             rusqlite::params![
                 format!("https://github.com/owner/repo/pull/{}", row.number),
                 row.number,
@@ -236,6 +294,9 @@ fn cache(repo: &Repo, user_version: i64, rows: &[Row]) {
                 row.struct_version,
                 row.merged_at,
                 row.closed_at,
+                row.head_repo_is_fork,
+                row.repository_https_url,
+                row.repository_ssh_url,
             ],
         )
         .unwrap();
