@@ -53,25 +53,26 @@ PROMPT='$(rstat --shell zsh) %# '
 Same repository as above:
 
 ```json
-{"version":1,"vcs":"git","branch":"main","upstream":{"ahead":1,"behind":1},"changes":{"conflict":false,"deleted":false,"untracked":true,"changed":true,"staged":true}}
+{"version":1,"vcs":"git","workspace":"plain","branch":"main","upstream":{"ahead":1,"behind":1},"changes":{"conflict":false,"deleted":false,"untracked":true,"changed":true,"staged":true}}
 ```
 
 A merge stopped on a conflict:
 
 ```json
-{"version":1,"vcs":"git","branch":"main","operation":{"kind":"merge"},"changes":{"conflict":true,"deleted":false,"untracked":false,"changed":false,"staged":false}}
+{"version":1,"vcs":"git","workspace":"plain","branch":"main","operation":{"kind":"merge"},"changes":{"conflict":true,"deleted":false,"untracked":false,"changed":false,"staged":false}}
 ```
 
 Detached HEAD:
 
 ```json
-{"version":1,"vcs":"git","detached":{"at":"a0a2464"},"changes":{"conflict":false,"deleted":false,"untracked":false,"changed":false,"staged":false}}
+{"version":1,"vcs":"git","workspace":"plain","detached":{"at":"a0a2464"},"changes":{"conflict":false,"deleted":false,"untracked":false,"changed":false,"staged":false}}
 ```
 
 Schema, version 1. A field that does not apply is absent, never null or zero.
 
 - `version`: `1`. New fields do not change it.
 - `vcs`: the kind of repository, `"git"`.
+- `workspace`: `"plain"` for a plain git repository, `"gitbutler"` for a GitButler project. A repository is a GitButler project when the config key `gitbutler.project.targetRef` exists, wherever HEAD is. With no key, it is one when HEAD is on `gitbutler/workspace` or `gitbutler/integration`.
 - `branch`: the checked-out branch. Absent with a detached HEAD.
 - `detached`: `{"at": name}` when HEAD is at the commit of the last checkout. `{"from": name}` when it moved on. The name is a tag, a remote branch, a `refs/heads/<branch>` or a short commit id, as `git status` prints it. One exception: the HEAD reflog can have no checkout entry. Then rstat gives `at` and the short id, where git shows "no branch".
 - `upstream`: `{"ahead": n, "behind": n}`. Present only when the branch has an upstream and its remote-tracking ref exists. The numbers are as of the last fetch.
@@ -82,7 +83,9 @@ Outside a repository, and before the first commit: no output, exit 0. The record
 
 ## How detection works
 
-rstat walks up from the current folder. In each folder it asks the adapters, most specific first. The first adapter that applies wins. Version 1 has one adapter, for git.
+rstat walks up from the current folder. In each folder it asks the adapters, most specific first. The first adapter that applies wins. There are two adapters: GitButler first, then git.
+
+The GitButler adapter applies when the config key `gitbutler.project.targetRef` exists, wherever HEAD is. With no key, it applies when HEAD is on `gitbutler/workspace` or `gitbutler/integration`. It reads only that key and the name of HEAD. It never runs `but`.
 
 An adapter fills a neutral status model. Renderers (the prompt line and JSON) pick the layout. A shell adapter adds the zero-width markers.
 
@@ -118,7 +121,7 @@ Then run `mise install`.
 
 ## Limits
 
-- Version 1 reads plain git only. GitButler support comes in version 2, a later release. Version 2 adds target ahead and behind, and lanes and stacks in a GitButler workspace, without a run of `but`. Until then, a GitButler workspace gets the plain form. That is the branch that HEAD names, such as `gitbutler/workspace`, and the marks.
+- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The prompt line and the other fields stay in the plain form, such as `[gitbutler/workspace][•]`. Target counts, lanes and stacks come in a later release.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
 
