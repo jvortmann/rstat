@@ -48,6 +48,13 @@ impl Repo {
             .map(|value| value.to_string())
     }
 
+    /// The value of the config key `key` in a boolean form of git, such as `true`, `no` or
+    /// `1`, or `None` when it is not set or is not a boolean. The precedence is the one of
+    /// `config_value`.
+    pub fn config_boolean(&self, key: &str) -> Option<bool> {
+        self.repo.config_snapshot().boolean(key)
+    }
+
     /// The value of the config key `key`, such as `core.bare`, in the config file of the
     /// repository, or `None` when that file does not set it. The global and the system
     /// config and the environment have no effect.

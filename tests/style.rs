@@ -4,11 +4,18 @@ use rstat::style::{Code, Style, Symbols};
 /// Herdr core (ghostty 1.3.2-dev) measured them against zsh on 2026-12-06, and `↑ ↓ Ϟ` show
 /// in the zsh prompt since `gitstatus.zsh`. U+2630 `☰` takes two cells in Herdr and one in
 /// zsh, which breaks the zsh line editor. Measure a new glyph in both before it joins the list.
-const ONE_CELL: [char; 9] = ['↑', '↓', 'Ϟ', '•', '⧓', '◎', '→', '⧉', '⑂'];
+/// The three icons of a Nerd Font are U+EBD2 `nf-cod-layers`, U+F418 `nf-oct-git_branch` and
+/// U+F407 `nf-oct-git_pull_request`.
+const ONE_CELL: [char; 12] = [
+    '↑', '↓', 'Ϟ', '•', '⧓', '◎', '→', '⧉', '⑂', '\u{ebd2}', '\u{f418}', '\u{f407}',
+];
 
 #[test]
 fn each_glyph_of_a_style_takes_one_cell_in_zsh_and_in_the_terminal() {
-    for (name, style) in [("default", Style::default())] {
+    for (name, style) in [
+        ("default", Style::default()),
+        ("Nerd Font", Style::nerd_font()),
+    ] {
         for glyph in text_of(&style).iter().flat_map(|text| text.chars()) {
             assert!(
                 glyph.is_ascii_graphic() || glyph == ' ' || ONE_CELL.contains(&glyph),

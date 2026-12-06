@@ -114,6 +114,21 @@ impl Default for Style {
 }
 
 impl Style {
+    /// The default style with the icons of a Nerd Font for the stacks, the lanes and the
+    /// pull requests. Decision record 0013 gives the rules.
+    pub fn nerd_font() -> Self {
+        let default = Style::default();
+        Style {
+            symbols: Symbols {
+                stacks: "\u{ebd2}".into(),
+                lanes: "\u{f418}".into(),
+                pull_requests: "\u{f407}".into(),
+                ..default.symbols
+            },
+            ..default
+        }
+    }
+
     /// The same style with an empty paint for each part.
     pub fn without_color(mut self) -> Self {
         let paints = [

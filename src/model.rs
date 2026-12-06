@@ -41,6 +41,10 @@ pub struct Status {
     /// The stacks of a workspace, with their lanes. Decision record 0009 gives the rules.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stacks: Option<Vec<Stack>>,
+    /// The setting `rstat.nerdfont`: the prompt line shows the icons of a Nerd Font.
+    /// Decision record 0013 gives the rules. The JSON does not show it.
+    #[serde(skip)]
+    pub nerd_font: bool,
 }
 
 /// Where a detached HEAD is, with the name of a commit.

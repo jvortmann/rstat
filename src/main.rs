@@ -43,23 +43,28 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     // Bare `rstat` prints the prompt line. JSON is the only output form of `status` now.
     match cli.command {
-        None => print_prompt(&style(cli.no_color), shell(cli.shell)),
+        None => print_prompt(cli.no_color, shell(cli.shell)),
         Some(Command::Status { .. }) => print_status(),
     }
 }
 
-fn print_prompt(style: &Style, shell: &dyn Shell) -> anyhow::Result<()> {
+fn print_prompt(no_color: bool, shell: &dyn Shell) -> anyhow::Result<()> {
     let folder = std::env::current_dir()?;
     if let Some(status) = rstat::status(&folder)? {
-        println!("{}", rstat::render::prompt(&status, style, shell));
+        let style = style(status.nerd_font, no_color);
+        println!("{}", rstat::render::prompt(&status, &style, shell));
     }
     Ok(())
 }
 
-/// The default style, or with `--no-color` the default style with empty paints. No config
-/// file exists yet.
-fn style(no_color: bool) -> Style {
-    let style = Style::default();
+/// The default style, or the Nerd Font style when `rstat.nerdfont` is true for the repository.
+/// With `--no-color`, the paints of the style are empty. No config file exists yet.
+fn style(nerd_font: bool, no_color: bool) -> Style {
+    let style = if nerd_font {
+        Style::nerd_font()
+    } else {
+        Style::default()
+    };
     if no_color {
         style.without_color()
     } else {

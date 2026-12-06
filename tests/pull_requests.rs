@@ -198,6 +198,19 @@ fn the_prompt_line_without_color_counts_the_pull_requests_with_no_color_code() {
 }
 
 #[test]
+fn the_nerd_font_setting_shows_nerd_font_icons_for_the_stacks_the_lanes_and_the_pull_requests() {
+    let repo = two_lanes();
+    cache(&repo, 0, &[Row::open(31, "lane-a")]);
+    repo.git(&["config", "rstat.nerdfont", "true"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[⧓ ◎ main][\u{ebd2}2 \u{f418}2 \u{f407}1 ↑2]\n");
+}
+
+#[test]
 fn a_cache_that_older_versions_of_gitbutler_must_not_open_gives_no_pull_request() {
     let repo = two_lanes();
     cache(&repo, 1, &[Row::open(31, "lane-a")]);

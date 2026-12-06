@@ -200,6 +200,59 @@ fn an_unknown_vcs_setting_works_as_auto_with_a_note() {
 }
 
 #[test]
+fn the_nerd_font_setting_takes_the_boolean_forms_of_git() {
+    // The value of the setting, and the prompt line.
+    let cases = [
+        ("true", NERD_FONT_LINE),
+        ("yes", NERD_FONT_LINE),
+        ("On", NERD_FONT_LINE),
+        ("1", NERD_FONT_LINE),
+        ("2", NERD_FONT_LINE),
+        ("false", DEFAULT_LINE),
+        ("no", DEFAULT_LINE),
+        ("off", DEFAULT_LINE),
+        ("0", DEFAULT_LINE),
+        ("", DEFAULT_LINE),
+    ];
+    for (value, line) in cases {
+        let repo = a_gitbutler_workspace();
+        repo.git(&["config", "rstat.nerdfont", value]);
+
+        assert_eq!(prompt_line(&mut rstat_in(repo.path())), line, "{value:?}");
+    }
+    // `git config` cannot write a key with no `=`, so the test adds it to the file.
+    let repo = a_gitbutler_workspace();
+    let mut config = std::fs::OpenOptions::new()
+        .append(true)
+        .open(repo.path().join(".git/config"))
+        .unwrap();
+    std::io::Write::write_all(&mut config, b"[rstat]\n\tnerdfont\n").unwrap();
+
+    assert_eq!(
+        prompt_line(&mut rstat_in(repo.path())),
+        NERD_FONT_LINE,
+        "a key with no ="
+    );
+}
+
+#[test]
+fn the_nerd_font_setting_in_the_repository_wins_over_the_global_one() {
+    // The value in the repository, and the prompt line.
+    let cases = [(None, NERD_FONT_LINE), (Some("false"), DEFAULT_LINE)];
+    let global = GlobalConfig::with(&[("rstat.nerdfont", "true")]);
+    for (local, line) in cases {
+        let repo = a_gitbutler_workspace();
+        if let Some(local) = local {
+            repo.git(&["config", "rstat.nerdfont", local]);
+        }
+
+        let mut rstat = rstat_with_global_config(repo.path(), &global);
+
+        assert_eq!(prompt_line(&mut rstat), line, "repository value {local:?}");
+    }
+}
+
+#[test]
 fn rstat_starts_no_but_process_in_a_gitbutler_workspace() {
     let repo = with_a_lane()
         .gitbutler_project("refs/heads/main")
@@ -856,6 +909,18 @@ fn the_status_command_prints_json_without_the_json_flag() {
 /// A repository with a commit on `main` and one on the branch `lane-a`. HEAD is on `lane-a`.
 fn with_a_lane() -> Repo {
     Repo::init("main").commit("README").lane("lane-a", "a.txt")
+}
+
+/// The prompt line of `a_gitbutler_workspace` with no color, in the default style.
+const DEFAULT_LINE: &str = "[⧓ ◎ main][⧉1 ⑂1 ↑1]\n";
+
+/// The prompt line of `a_gitbutler_workspace` with no color, with the icons of a Nerd Font.
+const NERD_FONT_LINE: &str = "[⧓ ◎ main][\u{ebd2}1 \u{f418}1 ↑1]\n";
+
+/// Runs `rstat --no-color` and returns its output.
+fn prompt_line(rstat: &mut assert_cmd::Command) -> String {
+    let output = rstat.arg("--no-color").assert().success();
+    String::from_utf8(output.get_output().stdout.clone()).unwrap()
 }
 
 /// A GitButler workspace with the target `main` and the lane `lane-a`.

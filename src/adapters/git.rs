@@ -45,5 +45,6 @@ pub(super) fn core(repo: &git::Repo, workspace: Workspace) -> Result<Option<Stat
         changes: repo.changes()?,
         notes: Vec::new(),
         stacks: None,
+        nerd_font: false,
     }))
 }
