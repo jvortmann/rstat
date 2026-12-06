@@ -59,6 +59,11 @@ impl Repo {
             .map(|value| value.to_string())
     }
 
+    /// The git folder that the worktrees of the repository share, such as `.git`.
+    pub fn common_dir(&self) -> &Path {
+        self.repo.common_dir()
+    }
+
     /// Says whether HEAD has no commit yet.
     pub fn is_unborn(&self) -> Result<bool, Error> {
         Ok(self.repo.head()?.is_unborn())

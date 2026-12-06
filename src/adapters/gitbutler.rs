@@ -1,5 +1,6 @@
 //! The adapter for a GitButler workspace. It reads plain git and never runs `but`.
 
+mod pull_requests;
 mod stacks;
 mod target;
 
@@ -42,9 +43,13 @@ impl Adapter for GitButler {
         let Some(status) = super::git::core(repo, Workspace::GitButler)? else {
             return Ok(None);
         };
+        let mut stacks = stacks::read(repo)?;
+        if let Some(stacks) = &mut stacks {
+            pull_requests::add(repo, stacks);
+        }
         Ok(Some(Status {
             target: target::read(repo, TARGET_KEY)?,
-            stacks: stacks::read(repo)?,
+            stacks,
             ..status
         }))
     }

@@ -1,0 +1,198 @@
+#[allow(dead_code)]
+mod support;
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use rusqlite::Connection;
+use serde_json::json;
+use support::{Repo, failing_stub, json_of, lanes_with, rstat_in};
+
+#[test]
+fn a_lane_with_a_pull_request_in_the_cache_of_gitbutler_reports_it() {
+    let repo = two_lanes();
+    cache(&repo, 0, &[Row::open(31, "lane-a")]);
+
+    assert_eq!(
+        lanes_with(&stacks_of(&repo), &["name", "pr"]),
+        json!([
+            [[
+                "lane-a",
+                {
+                    "number": 31,
+                    "title": "Title of 31",
+                    "url": "https://github.com/owner/repo/pull/31",
+                    "state": "open",
+                    "last_sync_at": "2026-12-06 10:35:56.368498"
+                }
+            ]],
+            [["lane-b", null]]
+        ])
+    );
+}
+
+#[test]
+fn a_missing_or_broken_cache_gives_no_pull_request_and_no_error() {
+    let cases: [(&str, MakeCache); 3] = [
+        ("no cache", |_| {}),
+        ("no SQLite file", |repo| {
+            std::fs::write(cache_folder(repo).join("but.sqlite"), "no database").unwrap();
+        }),
+        ("no table", |repo| {
+            open_cache(repo)
+                .execute_batch("CREATE TABLE other (x);")
+                .unwrap();
+        }),
+    ];
+    for (case, make_cache) in cases {
+        let repo = two_lanes();
+        make_cache(&repo);
+
+        assert_eq!(
+            lanes_with(&stacks_of(&repo), &["name", "pr"]),
+            json!([[["lane-a", null]], [["lane-b", null]]]),
+            "{case}"
+        );
+    }
+}
+
+/// A function that makes the PR cache of a repository.
+type MakeCache = fn(&Repo);
+
+/// A row of the table `forge_reviews`.
+struct Row {
+    number: i64,
+    source_branch: &'static str,
+}
+
+impl Row {
+    /// An open PR from a branch of the repository, not from a fork.
+    fn open(number: i64, source_branch: &'static str) -> Row {
+        Row {
+            number,
+            source_branch,
+        }
+    }
+}
+
+/// Writes the PR cache of GitButler 0.23.5, `.git/gitbutler/but.sqlite`, with `rows`
+/// and the forward-compatibility number `user_version`.
+fn cache(repo: &Repo, user_version: i64, rows: &[Row]) {
+    let db = open_cache(repo);
+    db.execute_batch(SCHEMA).unwrap();
+    for row in rows {
+        db.execute(
+            "INSERT INTO forge_reviews (html_url, number, title, labels, draft, source_branch, \
+             target_branch, sha, reviewers, unit_symbol, last_sync_at, struct_version) \
+             VALUES (?1, ?2, ?3, '[]', 0, ?4, 'main', 'abc', '[]', '#', ?5, 4)",
+            rusqlite::params![
+                format!("https://github.com/owner/repo/pull/{}", row.number),
+                row.number,
+                format!("Title of {}", row.number),
+                row.source_branch,
+                LAST_SYNC_AT,
+            ],
+        )
+        .unwrap();
+    }
+    db.pragma_update(None, "user_version", user_version)
+        .unwrap();
+}
+
+/// Opens the file `.git/gitbutler/but.sqlite` of `repo` to write it, in WAL mode, as
+/// GitButler keeps it.
+fn open_cache(repo: &Repo) -> Connection {
+    let db = Connection::open(cache_folder(repo).join("but.sqlite")).unwrap();
+    db.pragma_update(None, "journal_mode", "WAL").unwrap();
+    db
+}
+
+/// The folder `.git/gitbutler` of `repo`, which this makes when it does not exist.
+fn cache_folder(repo: &Repo) -> std::path::PathBuf {
+    let folder = repo.path().join(".git/gitbutler");
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+/// The time of the last sync in each row of the fixture.
+const LAST_SYNC_AT: &str = "2026-12-06 10:35:56.368498";
+
+/// The table `forge_reviews` of GitButler 0.23.5, as `sqlite_master` holds it.
+const SCHEMA: &str = "CREATE TABLE `forge_reviews`(
+	`html_url` TEXT NOT NULL,
+	`number` BIGINT NOT NULL PRIMARY KEY,
+	`title` TEXT NOT NULL,
+	`body` TEXT,
+	`author` TEXT,
+	`labels` TEXT NOT NULL,
+	`draft` BOOL NOT NULL,
+	`source_branch` TEXT NOT NULL,
+	`target_branch` TEXT NOT NULL,
+	`sha` TEXT NOT NULL,
+	`created_at` TIMESTAMP,
+	`modified_at` TIMESTAMP,
+	`merged_at` TIMESTAMP,
+	`closed_at` TIMESTAMP,
+	`repository_ssh_url` TEXT,
+	`repository_https_url` TEXT,
+	`repo_owner` TEXT,
+	`reviewers` TEXT NOT NULL,
+	`unit_symbol` TEXT NOT NULL,
+	`last_sync_at` TIMESTAMP NOT NULL,
+	`struct_version` INTEGER NOT NULL
+, `head_repo_is_fork` BOOL NOT NULL DEFAULT FALSE, `integration_commit_shas` TEXT NOT NULL DEFAULT '[]', `auto_merge_enabled` BOOL NOT NULL DEFAULT FALSE);";
+
+/// A workspace with the target `main` and two stacks, each with one lane: `lane-a` and
+/// `lane-b`.
+fn two_lanes() -> Repo {
+    let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
+    repo.git(&["switch", "--quiet", "main"]);
+    repo.lane("lane-b", "b.txt")
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a", "lane-b"])
+}
+
+/// Runs `rstat status --json` in `repo` with a failing `but` first on `PATH`, and returns
+/// the field `stacks`. It checks that `rstat` ran no `but` and left each file of
+/// `.git/gitbutler` as it was, byte for byte, with no new file.
+fn stacks_of(repo: &Repo) -> serde_json::Value {
+    let folder = repo.path().join(".git/gitbutler");
+    let before = files_in(&folder);
+    let stubs = tempfile::tempdir().unwrap();
+    let calls = failing_stub(stubs.path(), "but");
+    let path = format!(
+        "{}:{}",
+        stubs.path().display(),
+        std::env::var("PATH").unwrap()
+    );
+
+    let status = json_of(
+        rstat_in(repo.path())
+            .args(["status", "--json"])
+            .env("PATH", path),
+    );
+
+    let after = files_in(&folder);
+    assert_eq!(
+        after.keys().collect::<Vec<_>>(),
+        before.keys().collect::<Vec<_>>(),
+        "rstat changed the files of .git/gitbutler"
+    );
+    assert!(after == before, "rstat changed a file of .git/gitbutler");
+    assert!(!calls.exists(), "rstat ran but");
+    status["stacks"].clone()
+}
+
+/// The name and the bytes of each file in `folder`. It is empty when `folder` does not exist.
+fn files_in(folder: &Path) -> BTreeMap<String, Vec<u8>> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return BTreeMap::new();
+    };
+    entries
+        .map(|entry| {
+            let entry = entry.unwrap();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            (name, std::fs::read(entry.path()).unwrap())
+        })
+        .collect()
+}

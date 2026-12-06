@@ -3,7 +3,9 @@
 
 use serde::Serialize;
 
+mod pull_request;
 mod target;
+pub use pull_request::{PullRequest, PullRequestState};
 pub use target::{Publish, Target};
 
 /// The status of one repository.
@@ -149,6 +151,9 @@ pub struct Lane {
     pub conflicted: usize,
     /// The newest of those commits, newest first. Decision record 0009 gives the limit.
     pub commits: Vec<Commit>,
+    /// The pull request of the lane, from the PR cache of GitButler.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pr: Option<PullRequest>,
 }
 
 /// A commit of a lane.

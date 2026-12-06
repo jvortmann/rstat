@@ -147,6 +147,7 @@ fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> R
         remote: remote.map(|remote| remote.name),
         conflicted,
         commits: listed,
+        pr: None,
     })
 }
 
