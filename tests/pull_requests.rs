@@ -6,7 +6,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 use serde_json::json;
-use support::{Repo, failing_stub, json_of, lanes_with, rstat_in};
+use support::{Repo, each_lane, failing_stub, json_of, lanes_with, rstat_in};
 
 #[test]
 fn a_lane_with_a_pull_request_in_the_cache_of_gitbutler_reports_it() {
@@ -27,6 +27,34 @@ fn a_lane_with_a_pull_request_in_the_cache_of_gitbutler_reports_it() {
                 }
             ]],
             [["lane-b", null]]
+        ])
+    );
+}
+
+#[test]
+fn a_pull_request_is_merged_else_closed_else_draft_else_open() {
+    let repo = lanes(&["lane-a", "lane-b", "lane-c", "lane-d"]);
+    cache(
+        &repo,
+        0,
+        &[
+            Row::open(1, "lane-a").merged().closed(),
+            Row::open(2, "lane-b").closed().draft(),
+            Row::open(3, "lane-c").draft(),
+            Row::open(4, "lane-d"),
+        ],
+    );
+
+    assert_eq!(
+        each_lane(&stacks_of(&repo), |lane| json!([
+            lane["name"],
+            lane["pr"]["state"]
+        ])),
+        json!([
+            [["lane-a", "merged"]],
+            [["lane-b", "closed"]],
+            [["lane-c", "draft"]],
+            [["lane-d", "open"]]
         ])
     );
 }
@@ -63,6 +91,9 @@ type MakeCache = fn(&Repo);
 struct Row {
     number: i64,
     source_branch: &'static str,
+    draft: bool,
+    merged_at: Option<&'static str>,
+    closed_at: Option<&'static str>,
 }
 
 impl Row {
@@ -71,6 +102,30 @@ impl Row {
         Row {
             number,
             source_branch,
+            draft: false,
+            merged_at: None,
+            closed_at: None,
+        }
+    }
+
+    fn draft(self) -> Row {
+        Row {
+            draft: true,
+            ..self
+        }
+    }
+
+    fn merged(self) -> Row {
+        Row {
+            merged_at: Some("2026-12-05 09:00:00"),
+            ..self
+        }
+    }
+
+    fn closed(self) -> Row {
+        Row {
+            closed_at: Some("2026-12-05 09:00:00"),
+            ..self
         }
     }
 }
@@ -83,14 +138,18 @@ fn cache(repo: &Repo, user_version: i64, rows: &[Row]) {
     for row in rows {
         db.execute(
             "INSERT INTO forge_reviews (html_url, number, title, labels, draft, source_branch, \
-             target_branch, sha, reviewers, unit_symbol, last_sync_at, struct_version) \
-             VALUES (?1, ?2, ?3, '[]', 0, ?4, 'main', 'abc', '[]', '#', ?5, 4)",
+             target_branch, sha, reviewers, unit_symbol, last_sync_at, struct_version, \
+             merged_at, closed_at) \
+             VALUES (?1, ?2, ?3, '[]', ?4, ?5, 'main', 'abc', '[]', '#', ?6, 4, ?7, ?8)",
             rusqlite::params![
                 format!("https://github.com/owner/repo/pull/{}", row.number),
                 row.number,
                 format!("Title of {}", row.number),
+                row.draft,
                 row.source_branch,
                 LAST_SYNC_AT,
+                row.merged_at,
+                row.closed_at,
             ],
         )
         .unwrap();
@@ -145,11 +204,19 @@ const SCHEMA: &str = "CREATE TABLE `forge_reviews`(
 /// A workspace with the target `main` and two stacks, each with one lane: `lane-a` and
 /// `lane-b`.
 fn two_lanes() -> Repo {
-    let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
-    repo.git(&["switch", "--quiet", "main"]);
-    repo.lane("lane-b", "b.txt")
-        .gitbutler_project("refs/heads/main")
-        .gitbutler_workspace("gitbutler/workspace", &["lane-a", "lane-b"])
+    lanes(&["lane-a", "lane-b"])
+}
+
+/// A workspace with the target `main` and one stack for each of `names`, each with one
+/// lane of that name.
+fn lanes(names: &[&str]) -> Repo {
+    let mut repo = Repo::init("main").commit("README");
+    for name in names {
+        repo.git(&["switch", "--quiet", "main"]);
+        repo = repo.lane(name, &format!("{name}.txt"));
+    }
+    repo.gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", names)
 }
 
 /// Runs `rstat status --json` in `repo` with a failing `but` first on `PATH`, and returns

@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::git::Repo;
@@ -42,7 +43,8 @@ fn read(path: &Path) -> rusqlite::Result<Vec<Row>> {
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let db = Connection::open_with_flags(format!("file:{}?immutable=1", path.display()), flags)?;
     let mut select = db.prepare(
-        "SELECT number, title, html_url, last_sync_at, source_branch FROM forge_reviews",
+        "SELECT number, title, html_url, last_sync_at, source_branch, merged_at, closed_at, \
+         draft FROM forge_reviews",
     )?;
     let rows = select.query_map([], |row| {
         Ok(Row {
@@ -51,10 +53,29 @@ fn read(path: &Path) -> rusqlite::Result<Vec<Row>> {
                 number: row.get(0)?,
                 title: row.get(1)?,
                 url: row.get(2)?,
-                state: PullRequestState::Open,
+                state: state(row)?,
                 last_sync_at: row.get(3)?,
             },
         })
     })?;
     rows.collect()
+}
+
+/// The state of the pull request in `row`: merged when `merged_at` has a value, else closed
+/// when `closed_at` has a value, else draft when `draft` is 1, else open.
+fn state(row: &rusqlite::Row) -> rusqlite::Result<PullRequestState> {
+    Ok(if has_value(row.get_ref(5)?) {
+        PullRequestState::Merged
+    } else if has_value(row.get_ref(6)?) {
+        PullRequestState::Closed
+    } else if row.get(7)? {
+        PullRequestState::Draft
+    } else {
+        PullRequestState::Open
+    })
+}
+
+/// Says whether a column holds a value, and not `NULL`.
+fn has_value(value: ValueRef) -> bool {
+    !matches!(value, ValueRef::Null)
 }

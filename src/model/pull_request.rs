@@ -18,4 +18,7 @@ pub struct PullRequest {
 #[serde(rename_all = "lowercase")]
 pub enum PullRequestState {
     Open,
+    Draft,
+    Closed,
+    Merged,
 }
