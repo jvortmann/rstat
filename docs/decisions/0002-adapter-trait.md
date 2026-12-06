@@ -46,3 +46,7 @@ The GitButler adapter fits this trait:
 - The trait and `Folder` are private to the crate. The library interface is
   `rstat::status`, the model, the renderers and the error type. The tests use the command
   line only.
+- Record 0007 replaces two points above. The git adapter also gives
+  `workspace`, with the value `plain`, and the GitButler adapter gives
+  `gitbutler`. `adapters::ALL` now holds the GitButler adapter, then the git
+  adapter.
