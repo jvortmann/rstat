@@ -78,13 +78,18 @@ If the terminal uses a Nerd Font, such as FiraCode Nerd Font, the workspace grou
 git config --global rstat.nerdfont true
 ```
 
+```console
+$ rstat --no-color
+[⧓ ◎ main][ 4  9  8 ↑13][•]
+```
+
 | Count | Default | Nerd Font | Nerd Font name |
 |---|---|---|---|
 | stacks | `⧉` | `` (U+EBD2) | `nf-cod-layers` |
 | lanes (branches) | `⑂` | `` (U+F418) | `nf-oct-git_branch` |
 | pull requests | `#` | `` (U+F407) | `nf-oct-git_pull_request` |
 
-The other symbols do not change, and the key is off by default. It takes the boolean forms of git, such as `true`, `yes`, `on` and `1`. A value that is not a boolean works as false, and rstat adds a note to `notes`.
+Each icon has a space after it. Some Nerd Fonts draw an icon wider than its cell, and the space keeps the count apart from the icon. The other symbols do not change, and the key is off by default. It takes the boolean forms of git, such as `true`, `yes`, `on` and `1`. A value that is not a boolean works as false, and rstat adds a note to `notes`.
 
 rstat reads the key as it reads `rstat.vcs` (see "How detection works"). The value in the repository wins over the global value, and `git -c` has no effect. Each icon takes one cell, as each default symbol does, so the zsh prompt stays aligned. Decision record 0013 gives the rules.
 

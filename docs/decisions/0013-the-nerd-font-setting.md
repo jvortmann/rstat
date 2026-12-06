@@ -19,7 +19,10 @@ width of each glyph against the width that zsh gives:
 - U+EBD2, U+F418 and U+F407 take one cell in both, as `⧓ ◎ → • ⧉ ⑂` do.
 - U+2630 `☰` takes two cells in Herdr and one cell in zsh.
 
-FiraCode Nerd Font has the three icons.
+FiraCode Nerd Font has the three icons. It is not the Mono variant, and it
+draws these icons wider than their one cell. The icon then covers the next
+cell, and the count after it looks merged into the icon. The cell count
+stays right: zsh and Herdr both count one cell for each icon.
 
 ## Decision
 
@@ -42,6 +45,10 @@ FiraCode Nerd Font has the three icons.
   | lanes | `⑂` | U+F418 | `nf-oct-git_branch` |
   | pull requests | `#` | U+F407 | `nf-oct-git_pull_request` |
 
+  Each icon has one space after it, before its count. The space is part of
+  the symbol in the Nerd style, not of the renderer. The default style
+  does not change: it keeps `⧉1 ⑂1 #8`.
+
   `⧓ ◎ → ↑ ↓ !`, the change marks, the brackets and the paints stay.
 - **A value that is not a boolean works as false, with a note.** The note
   goes in `notes` of the JSON and quotes the value, as record 0008 does for
@@ -59,6 +66,7 @@ FiraCode Nerd Font has the three icons.
 
 - The terminal must use a Nerd Font. Without one, the three icons show as
   boxes or as the replacement glyph of the font.
+- The Nerd line is wider by one cell for each icon that shows.
 - The JSON does not show the setting. Only its note shows. `version` stays 1.
 - The setting has no effect on the line of a plain repository, which uses
   none of the three symbols.
