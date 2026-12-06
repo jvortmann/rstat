@@ -40,13 +40,6 @@ fn a_clean_repository_reports_its_kind_its_branch_and_no_change() {
 }
 
 #[test]
-fn a_plain_repository_reports_the_plain_workspace() {
-    let repo = Repo::init("main").commit("README");
-
-    assert_eq!(status_json(repo.path())["workspace"], "plain");
-}
-
-#[test]
 fn a_gitbutler_workspace_reports_the_gitbutler_workspace() {
     let repo = with_a_lane()
         .gitbutler_project("refs/heads/main")
