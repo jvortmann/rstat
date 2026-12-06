@@ -34,6 +34,14 @@ impl Repo {
         }))
     }
 
+    /// The value of the config key `key`, such as `core.bare`, or `None` when it is not set.
+    pub fn config_value(&self, key: &str) -> Option<String> {
+        self.repo
+            .config_snapshot()
+            .string(key)
+            .map(|value| value.to_string())
+    }
+
     /// Says whether HEAD has no commit yet.
     pub fn is_unborn(&self) -> Result<bool, Error> {
         Ok(self.repo.head()?.is_unborn())

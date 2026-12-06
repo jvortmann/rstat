@@ -1,0 +1,36 @@
+//! The adapter for a GitButler workspace. It reads plain git and never runs `but`.
+
+use crate::detect::{Adapter, Folder};
+use crate::model::Workspace;
+use crate::{Error, Status};
+
+/// The config key where GitButler keeps its target branch.
+const TARGET_KEY: &str = "gitbutler.project.targetRef";
+
+/// The branches of the workspace commit. An older GitButler used `gitbutler/integration`.
+const WORKSPACE_BRANCHES: [&str; 2] = ["gitbutler/workspace", "gitbutler/integration"];
+
+pub struct GitButler;
+
+impl Adapter for GitButler {
+    fn applies(&self, folder: &Folder) -> Result<bool, Error> {
+        let Some(repo) = folder.git()? else {
+            return Ok(false);
+        };
+        if repo.config_value(TARGET_KEY).is_some() {
+            return Ok(true);
+        }
+        // With no config key, HEAD on a workspace branch still marks a GitButler workspace.
+        // An older GitButler made one, and kept its target in a file with no key.
+        Ok(repo
+            .branch()?
+            .is_some_and(|branch| WORKSPACE_BRANCHES.contains(&branch.as_str())))
+    }
+
+    fn status(&self, folder: &Folder) -> Result<Option<Status>, Error> {
+        let repo = folder
+            .git()?
+            .expect("detection calls status only after applies");
+        super::git::core(repo, Workspace::GitButler)
+    }
+}

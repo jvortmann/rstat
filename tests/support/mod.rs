@@ -73,6 +73,39 @@ impl Repo {
         self
     }
 
+    /// Creates the branch `lane` at HEAD, switches to it and commits `file` on it.
+    pub fn lane(self, lane: &str, file: &str) -> Self {
+        self.git(&["switch", "--quiet", "--create", lane]);
+        self.commit(file)
+    }
+
+    /// Makes the repository a GitButler project, as `but` does: it sets the config key
+    /// `gitbutler.project.targetRef` to `target`, such as `refs/heads/main`.
+    pub fn gitbutler_project(self, target: &str) -> Self {
+        self.git(&["config", "gitbutler.project.targetRef", target]);
+        self
+    }
+
+    /// Makes the workspace commit of GitButler on the new branch `branch`, and puts HEAD
+    /// on it. The commit has one parent for each stack tip in `tips`, and its tree merges them.
+    pub fn gitbutler_workspace(self, branch: &str, tips: &[&str]) -> Self {
+        let (first, others) = tips.split_first().expect("a workspace needs a stack tip");
+        self.git(&["switch", "--quiet", "--detach", first]);
+        if !others.is_empty() {
+            let mut merge = vec!["merge", "--quiet", "--no-ff", "--no-edit"];
+            merge.extend(others);
+            self.git(&merge);
+        }
+        let tree = self.git_output(&["rev-parse", "HEAD^{tree}"]);
+        let mut commit_tree = vec!["commit-tree", &tree, "-m", "GitButler Workspace Commit"];
+        for tip in tips {
+            commit_tree.extend(["-p", tip]);
+        }
+        let commit = self.git_output(&commit_tree);
+        self.git(&["switch", "--quiet", "--create", branch, &commit]);
+        self
+    }
+
     /// Writes `text` to `file` in the worktree.
     pub fn write(&self, file: &str, text: &str) {
         std::fs::write(self.path().join(file), text).unwrap();

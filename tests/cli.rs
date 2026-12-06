@@ -47,6 +47,92 @@ fn a_plain_repository_reports_the_plain_workspace() {
 }
 
 #[test]
+fn a_gitbutler_workspace_reports_the_gitbutler_workspace() {
+    let repo = with_a_lane()
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    assert_eq!(status_json(repo.path())["workspace"], "gitbutler");
+}
+
+#[test]
+fn a_workspace_branch_without_the_config_key_reports_the_gitbutler_workspace() {
+    for branch in ["gitbutler/workspace", "gitbutler/integration"] {
+        let repo = with_a_lane().gitbutler_workspace(branch, &["lane-a"]);
+
+        assert_eq!(
+            status_json(repo.path())["workspace"],
+            "gitbutler",
+            "{branch}"
+        );
+    }
+}
+
+#[test]
+fn a_gitbutler_project_reports_the_gitbutler_workspace_with_head_on_any_branch() {
+    // The target, the branch of HEAD, and the case.
+    let cases = [
+        ("refs/heads/main", "lane-a", "single-branch mode"),
+        ("refs/heads/main", "main", "HEAD on the target, no lane"),
+        (
+            "refs/remotes/origin/main",
+            "main",
+            "a target from an older GitButler",
+        ),
+    ];
+    for (target, head, case) in cases {
+        let repo = with_a_lane().gitbutler_project(target);
+        repo.git(&["switch", "--quiet", head]);
+
+        let status = status_json(repo.path());
+
+        assert_eq!(
+            (&status["workspace"], &status["branch"]),
+            (&json!("gitbutler"), &json!(head)),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn a_gitbutler_project_with_a_detached_head_reports_the_gitbutler_workspace() {
+    let repo = with_a_lane().gitbutler_project("refs/heads/main");
+    repo.git(&["switch", "--quiet", "--detach", "main"]);
+
+    let status = status_json(repo.path());
+
+    assert_eq!(
+        (&status["workspace"], status["detached"].is_object()),
+        (&json!("gitbutler"), true)
+    );
+}
+
+#[test]
+fn rstat_starts_no_but_process_in_a_gitbutler_workspace() {
+    let repo = with_a_lane()
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+    let stubs = tempfile::tempdir().unwrap();
+    let calls = failing_stub(stubs.path(), "but");
+    let path = format!(
+        "{}:{}",
+        stubs.path().display(),
+        std::env::var("PATH").unwrap()
+    );
+
+    for args in [&[][..], &["status", "--json"][..]] {
+        rstat_in(repo.path())
+            .args(args)
+            .env("PATH", &path)
+            .assert()
+            .success();
+    }
+
+    let calls = std::fs::read_to_string(calls).unwrap_or_default();
+    assert_eq!(calls, "", "rstat ran but");
+}
+
+#[test]
 fn a_subfolder_reports_the_repository_that_holds_it() {
     let repo = Repo::init("topic").commit("README");
     let subfolder = repo.path().join("docs/notes");
@@ -675,6 +761,11 @@ fn the_status_command_prints_json_without_the_json_flag() {
     );
 }
 
+/// A repository with a commit on `main` and one on the branch `lane-a`. HEAD is on `lane-a`.
+fn with_a_lane() -> Repo {
+    Repo::init("main").commit("README").lane("lane-a", "a.txt")
+}
+
 /// The start of each case of the zsh prompt test: the branch `main`,
 /// with the files `kept.txt` and `gone.txt` in its commits.
 fn started() -> Repo {
@@ -728,6 +819,17 @@ fn diverge(repo: &Repo, on_side: impl FnOnce(&Repo), on_main: impl FnOnce(&Repo)
     on_main(repo);
     repo.git(&["add", "--all"]);
     repo.git(&["commit", "--quiet", "--message", "Main"]);
+}
+
+/// Writes a program `name` in `dir` that adds its arguments to a file and fails.
+/// It returns the path of that file, which exists only after a call.
+fn failing_stub(dir: &Path, name: &str) -> std::path::PathBuf {
+    let calls = dir.join("calls");
+    let program = dir.join(name);
+    let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", calls.display());
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    calls
 }
 
 /// The `changes` of the JSON, with only the flags in `set` true.

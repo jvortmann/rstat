@@ -21,7 +21,7 @@ impl Adapter for Git {
 
 /// The core of the status of a git repository, with `workspace` as its kind of workspace.
 /// It is `None` before the first commit.
-fn core(repo: &git::Repo, workspace: Workspace) -> Result<Option<Status>, Error> {
+pub(super) fn core(repo: &git::Repo, workspace: Workspace) -> Result<Option<Status>, Error> {
     if repo.is_unborn()? {
         return Ok(None);
     }

@@ -107,4 +107,7 @@ pub enum Vcs {
 pub enum Workspace {
     /// A git repository with no workspace tool.
     Plain,
+    /// A GitButler project.
+    #[serde(rename = "gitbutler")]
+    GitButler,
 }
