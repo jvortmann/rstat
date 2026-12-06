@@ -14,7 +14,10 @@ fn a_lane_with_a_pull_request_in_the_cache_of_gitbutler_reports_it() {
     cache(&repo, 0, &[Row::open(31, "lane-a")]);
 
     assert_eq!(
-        lanes_with(&stacks_of(&repo), &["name", "pr"]),
+        each_lane(&stacks_of(&repo), |lane| json!([
+            lane["name"],
+            lane.get("pr").unwrap_or(&json!("absent"))
+        ])),
         json!([
             [[
                 "lane-a",
@@ -26,7 +29,7 @@ fn a_lane_with_a_pull_request_in_the_cache_of_gitbutler_reports_it() {
                     "last_sync_at": "2026-12-06 10:35:56.368498"
                 }
             ]],
-            [["lane-b", null]]
+            [["lane-b", "absent"]]
         ])
     );
 }
@@ -108,7 +111,7 @@ fn of_two_pull_requests_of_one_branch_the_one_with_the_higher_number_wins() {
 
 #[test]
 fn a_pull_request_from_a_fork_needs_a_remote_with_the_owner_and_the_name_of_the_fork() {
-    let repo = lanes(&["lane-a", "lane-b", "lane-c", "lane-d"]);
+    let repo = lanes(&["lane-a", "lane-b", "lane-c", "lane-d", "lane-e"]);
     repo.git(&["remote", "add", "origin", "git@github.com:Me/Repo.git"]);
     repo.git(&[
         "remote",
@@ -130,6 +133,7 @@ fn a_pull_request_from_a_fork_needs_a_remote_with_the_owner_and_the_name_of_the_
             Row::open(32, "lane-b").of_fork(Some("https://github.com/someone/repo"), None),
             Row::open(33, "lane-c").of_fork(None, Some("git@github.com:me/repo.git")),
             Row::open(34, "lane-d").of_fork(Some("https://github.com/pusher/repo"), None),
+            Row::open(35, "lane-e").of_fork(None, None),
         ],
     );
 
@@ -142,7 +146,8 @@ fn a_pull_request_from_a_fork_needs_a_remote_with_the_owner_and_the_name_of_the_
             [["lane-a", 31]],
             [["lane-b", null]],
             [["lane-c", 33]],
-            [["lane-d", 34]]
+            [["lane-d", 34]],
+            [["lane-e", null]]
         ])
     );
 }

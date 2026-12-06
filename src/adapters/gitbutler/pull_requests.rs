@@ -43,9 +43,10 @@ pub fn add(repo: &Repo, stacks: &mut [Stack]) {
 /// A row of the table `forge_reviews`.
 struct Row {
     source_branch: String,
-    /// The URL of the fork that the pull request comes from, or `None` when it comes from
-    /// a branch of the repository.
-    fork: Option<String>,
+    /// The pull request comes from a fork, and not from a branch of the repository.
+    is_fork: bool,
+    /// The URL of the fork, when the row has one.
+    fork_url: Option<String>,
     pr: PullRequest,
 }
 
@@ -68,7 +69,8 @@ fn read(path: &Path) -> rusqlite::Result<Vec<Row>> {
     let rows = select.query_map([STRUCT_VERSION], |row| {
         Ok(Row {
             source_branch: row.get("source_branch")?,
-            fork: fork(row)?,
+            is_fork: row.get("head_repo_is_fork")?,
+            fork_url: fork_url(row)?,
             pr: PullRequest {
                 number: row.get("number")?,
                 title: row.get("title")?,
@@ -81,12 +83,8 @@ fn read(path: &Path) -> rusqlite::Result<Vec<Row>> {
     rows.collect()
 }
 
-/// The URL of the fork in `row`: the HTTPS URL, else the SSH URL. It is `None` when the
-/// pull request comes from a branch of the repository.
-fn fork(row: &rusqlite::Row) -> rusqlite::Result<Option<String>> {
-    if !row.get::<_, bool>("head_repo_is_fork")? {
-        return Ok(None);
-    }
+/// The URL of the fork in `row`: the HTTPS URL, else the SSH URL.
+fn fork_url(row: &rusqlite::Row) -> rusqlite::Result<Option<String>> {
     Ok(row
         .get::<_, Option<String>>("repository_https_url")?
         .or(row.get("repository_ssh_url")?))
@@ -127,17 +125,20 @@ fn remote_repositories(repo: &Repo) -> Vec<(String, String)> {
 }
 
 /// Says whether the pull request in `row` comes from a branch of the repository, or from a
-/// fork that one of `remotes` names.
+/// fork that one of `remotes` names. A fork with no URL matches no remote.
 fn is_from_a_remote(row: &Row, remotes: &[(String, String)]) -> bool {
-    let Some(fork) = &row.fork else {
+    if !row.is_fork {
         return true;
-    };
-    owner_and_name(fork).is_some_and(|fork| remotes.contains(&fork))
+    }
+    row.fork_url
+        .as_deref()
+        .and_then(owner_and_name)
+        .is_some_and(|fork| remotes.contains(&fork))
 }
 
 /// The owner and the name of the repository in the URL `url`, in lowercase, such as
-/// `("owner", "repo")` for `git@github.com:Owner/Repo.git`. It is `None` for a URL with no
-/// host, such as a path.
+/// `("owner", "repo")` for `git@github.com:Owner/Repo.git`. It is `None` for a path with
+/// no scheme, such as `/srv/repo.git`.
 fn owner_and_name(url: &str) -> Option<(String, String)> {
     let path = match url.split_once("://") {
         Some((_, rest)) => rest.split_once('/')?.1,
