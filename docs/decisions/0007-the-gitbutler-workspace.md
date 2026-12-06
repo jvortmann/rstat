@@ -1,6 +1,6 @@
 # 7. The GitButler workspace
 
-- Status: accepted
+- Status: accepted, amended by record 0008
 - Date: 2026-12-06
 
 ## Context
