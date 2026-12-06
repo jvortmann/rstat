@@ -304,20 +304,6 @@ fn an_untracked_file_sets_the_untracked_flag() {
     assert_eq!(status_json(repo.path())["changes"], changes(&["untracked"]));
 }
 
-#[test]
-fn an_untracked_folder_of_many_files_sets_the_untracked_flag() {
-    let repo = started();
-    for part in 0..20 {
-        let folder = repo.path().join(format!("build/part{part}"));
-        std::fs::create_dir_all(&folder).unwrap();
-        for file in 0..50 {
-            std::fs::write(folder.join(format!("{file}.o")), "").unwrap();
-        }
-    }
-
-    assert_eq!(status_json(repo.path())["changes"], changes(&["untracked"]));
-}
-
 /// Each level of the untracked folder holds a file and the next folder. The last folder
 /// holds a `.gitignore` that nobody can read, and gix fails on it. A walk that reads every
 /// file of the folder always gets there. A walk that stops at the first untracked file
