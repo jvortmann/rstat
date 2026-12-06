@@ -60,6 +60,35 @@ fn a_pull_request_is_merged_else_closed_else_draft_else_open() {
 }
 
 #[test]
+fn a_cache_that_older_versions_of_gitbutler_must_not_open_gives_no_pull_request() {
+    let repo = two_lanes();
+    cache(&repo, 1, &[Row::open(31, "lane-a")]);
+
+    assert_eq!(
+        lanes_with(&stacks_of(&repo), &["name", "pr"]),
+        json!([[["lane-a", null]], [["lane-b", null]]])
+    );
+}
+
+#[test]
+fn a_row_of_another_struct_version_gives_no_pull_request() {
+    let repo = two_lanes();
+    cache(
+        &repo,
+        0,
+        &[
+            Row::open(31, "lane-a").struct_version(3),
+            Row::open(32, "lane-b").struct_version(5),
+        ],
+    );
+
+    assert_eq!(
+        lanes_with(&stacks_of(&repo), &["name", "pr"]),
+        json!([[["lane-a", null]], [["lane-b", null]]])
+    );
+}
+
+#[test]
 fn a_missing_or_broken_cache_gives_no_pull_request_and_no_error() {
     let cases: [(&str, MakeCache); 3] = [
         ("no cache", |_| {}),
@@ -94,6 +123,7 @@ struct Row {
     draft: bool,
     merged_at: Option<&'static str>,
     closed_at: Option<&'static str>,
+    struct_version: i64,
 }
 
 impl Row {
@@ -105,6 +135,14 @@ impl Row {
             draft: false,
             merged_at: None,
             closed_at: None,
+            struct_version: 4,
+        }
+    }
+
+    fn struct_version(self, struct_version: i64) -> Row {
+        Row {
+            struct_version,
+            ..self
         }
     }
 
@@ -140,7 +178,7 @@ fn cache(repo: &Repo, user_version: i64, rows: &[Row]) {
             "INSERT INTO forge_reviews (html_url, number, title, labels, draft, source_branch, \
              target_branch, sha, reviewers, unit_symbol, last_sync_at, struct_version, \
              merged_at, closed_at) \
-             VALUES (?1, ?2, ?3, '[]', ?4, ?5, 'main', 'abc', '[]', '#', ?6, 4, ?7, ?8)",
+             VALUES (?1, ?2, ?3, '[]', ?4, ?5, 'main', 'abc', '[]', '#', ?6, ?7, ?8, ?9)",
             rusqlite::params![
                 format!("https://github.com/owner/repo/pull/{}", row.number),
                 row.number,
@@ -148,6 +186,7 @@ fn cache(repo: &Repo, user_version: i64, rows: &[Row]) {
                 row.draft,
                 row.source_branch,
                 LAST_SYNC_AT,
+                row.struct_version,
                 row.merged_at,
                 row.closed_at,
             ],

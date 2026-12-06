@@ -12,6 +12,13 @@ use crate::model::{PullRequest, PullRequestState, Stack};
 /// The PR cache of GitButler, in the git folder that the worktrees share.
 const CACHE: &str = "gitbutler/but.sqlite";
 
+/// The highest `PRAGMA user_version` of the PR cache that `rstat` reads. GitButler sets a
+/// higher value when older versions of GitButler must not open the file.
+const USER_VERSION: i64 = 0;
+
+/// The format of the rows that `rstat` reads, in the column `struct_version`.
+const STRUCT_VERSION: i64 = 4;
+
 /// Gives each lane of `stacks` its pull request from the PR cache. When the read fails,
 /// no lane gets one.
 pub fn add(repo: &Repo, stacks: &mut [Stack]) {
@@ -42,11 +49,15 @@ fn read(path: &Path) -> rusqlite::Result<Vec<Row>> {
         | OpenFlags::SQLITE_OPEN_URI
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let db = Connection::open_with_flags(format!("file:{}?immutable=1", path.display()), flags)?;
+    let user_version: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if user_version > USER_VERSION {
+        return Ok(Vec::new());
+    }
     let mut select = db.prepare(
         "SELECT number, title, html_url, last_sync_at, source_branch, merged_at, closed_at, \
-         draft FROM forge_reviews",
+         draft FROM forge_reviews WHERE struct_version = ?1",
     )?;
-    let rows = select.query_map([], |row| {
+    let rows = select.query_map([STRUCT_VERSION], |row| {
         Ok(Row {
             source_branch: row.get(4)?,
             pr: PullRequest {
