@@ -36,6 +36,9 @@ pub struct Status {
     /// setting `rstat.vcs` names.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// The stacks of a workspace, with their lanes. Decision record 0009 gives the rules.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stacks: Option<Vec<Stack>>,
 }
 
 /// Where a detached HEAD is, with the name of a commit.
@@ -120,4 +123,20 @@ pub enum Workspace {
     /// A GitButler project.
     #[serde(rename = "gitbutler")]
     GitButler,
+}
+
+/// A stack of lanes in a workspace.
+#[derive(Debug, Serialize)]
+pub struct Stack {
+    /// The lanes of the stack, the top lane first.
+    pub lanes: Vec<Lane>,
+}
+
+/// A lane of a stack: a branch with its own commits.
+#[derive(Debug, Serialize)]
+pub struct Lane {
+    /// The short name of the branch.
+    pub name: String,
+    /// The commits of the lane that the target and the lanes below it do not have.
+    pub count: usize,
 }

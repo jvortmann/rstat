@@ -1,0 +1,70 @@
+//! Reads of the commit graph: the local branches, the parents of a commit and walks.
+
+use super::{Error, Repo};
+
+/// The id of a commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CommitId(gix::ObjectId);
+
+/// A local branch and the commit at its tip.
+pub struct Branch {
+    /// The short name, such as `main` or `gitbutler/workspace`.
+    pub name: String,
+    pub tip: CommitId,
+}
+
+impl Repo {
+    /// The commit that HEAD points to.
+    pub fn head_commit(&self) -> Result<CommitId, Error> {
+        Ok(CommitId(self.repo.head_id()?.detach()))
+    }
+
+    /// The commit that the ref `name`, such as `refs/heads/main`, points to, or `None`
+    /// when the ref does not exist.
+    pub fn ref_commit(&self, name: &str) -> Result<Option<CommitId>, Error> {
+        let Some(mut reference) = self.repo.try_find_reference(name)? else {
+            return Ok(None);
+        };
+        Ok(Some(CommitId(reference.peel_to_id()?.detach())))
+    }
+
+    /// The parents of `commit`, in their order.
+    pub fn parents(&self, commit: CommitId) -> Result<Vec<CommitId>, Error> {
+        let commit = self.repo.find_commit(commit.0)?;
+        Ok(commit
+            .parent_ids()
+            .map(|id| CommitId(id.detach()))
+            .collect())
+    }
+
+    /// The local branches, with the commit at the tip of each.
+    pub fn local_branches(&self) -> Result<Vec<Branch>, Error> {
+        let references = self.repo.references()?;
+        let mut branches = Vec::new();
+        for reference in references.local_branches()? {
+            let mut reference = reference?;
+            let name = reference.name().shorten().to_string();
+            let tip = CommitId(reference.peel_to_id()?.detach());
+            branches.push(Branch { name, tip });
+        }
+        Ok(branches)
+    }
+
+    /// The commits that `tip` reaches and that none of `hidden` reaches, from the tip.
+    pub fn commits_between(
+        &self,
+        tip: CommitId,
+        hidden: &[CommitId],
+    ) -> Result<Vec<CommitId>, Error> {
+        let walk = self
+            .repo
+            .rev_walk([tip.0])
+            .with_hidden(hidden.iter().map(|id| id.0))
+            .all()?;
+        let mut commits = Vec::new();
+        for info in walk {
+            commits.push(CommitId(info?.id));
+        }
+        Ok(commits)
+    }
+}

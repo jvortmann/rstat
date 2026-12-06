@@ -1,5 +1,6 @@
 //! The adapter for a GitButler workspace. It reads plain git and never runs `but`.
 
+mod stacks;
 mod target;
 
 use crate::detect::{Adapter, Folder};
@@ -43,6 +44,7 @@ impl Adapter for GitButler {
         };
         Ok(Some(Status {
             target: target::read(repo, TARGET_KEY)?,
+            stacks: stacks::read(repo)?,
             ..status
         }))
     }

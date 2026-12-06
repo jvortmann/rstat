@@ -2,6 +2,7 @@
 //! It only reads, and it never writes the index.
 
 mod branches;
+mod history;
 
 use std::path::Path;
 
@@ -10,6 +11,8 @@ use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
 use gix::status::{Item, index_worktree};
 
 use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
+
+pub use history::{Branch, CommitId};
 
 /// An error that stops a read of the repository.
 #[derive(Debug, thiserror::Error)]
