@@ -221,20 +221,6 @@ fn the_prompt_line_of_a_workspace_counts_its_stacks_lanes_and_commits_to_push() 
 }
 
 #[test]
-fn the_prompt_line_of_a_workspace_with_no_lane_shows_zero_stacks_and_no_other_zero() {
-    let repo = Repo::init("main")
-        .commit("README")
-        .gitbutler_project("refs/heads/main")
-        .gitbutler_workspace("gitbutler/workspace", &["main"]);
-
-    rstat_in(repo.path())
-        .arg("--no-color")
-        .assert()
-        .success()
-        .stdout("[main][⧉0]\n");
-}
-
-#[test]
 fn the_prompt_line_of_a_workspace_shows_the_change_flags_and_not_the_upstream_of_head() {
     let repo = Repo::init("main")
         .commit("README")

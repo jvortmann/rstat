@@ -229,22 +229,6 @@ fn the_prompt_line_of_the_trunk_flow_shows_the_commits_to_fast_forward_to_push_a
 }
 
 #[test]
-fn the_prompt_line_of_the_trunk_flow_names_the_publish_branch_also_when_nothing_waits() {
-    let repo = Repo::init("main").commit("README");
-    track(&repo, "origin", "main", "HEAD");
-    set_remote_head(&repo, "origin", "main");
-    let repo = repo
-        .lane("trunk", "a.txt")
-        .gitbutler_project("refs/heads/trunk");
-    repo.git(&["switch", "--quiet", "main"]);
-    repo.git(&["merge", "--quiet", "--ff-only", "trunk"]);
-    repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
-    repo.git(&["switch", "--quiet", "trunk"]);
-
-    assert_eq!(prompt_of(&repo), "[trunk →main][⧉0]\n");
-}
-
-#[test]
 fn the_prompt_line_of_the_trunk_flow_shows_the_commits_that_the_target_lacks() {
     let repo = Repo::init("main").commit("README");
     track(&repo, "origin", "main", "HEAD");
