@@ -6,6 +6,7 @@ use std::path::Path;
 use predicates::prelude::*;
 use serde_json::json;
 
+use assert_cmd::Command;
 use support::{Repo, rstat_in, zsh_in, zsh_in_terminal};
 
 #[test]
@@ -850,7 +851,12 @@ fn status_json(dir: &Path) -> serde_json::Value {
 
 /// Runs `rstat` with `args` in `dir` and reads its JSON output.
 fn json_from(dir: &Path, args: &[&str]) -> serde_json::Value {
-    let output = rstat_in(dir).args(args).assert().success();
+    json_of(rstat_in(dir).args(args))
+}
+
+/// Runs `rstat` and reads its JSON output.
+fn json_of(rstat: &mut Command) -> serde_json::Value {
+    let output = rstat.assert().success();
     let stdout = &output.get_output().stdout;
     serde_json::from_slice(stdout).unwrap_or_else(|error| {
         panic!(
