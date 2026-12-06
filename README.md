@@ -70,6 +70,24 @@ setopt prompt_subst
 PROMPT='$(rstat --shell zsh) %# '
 ```
 
+#### Nerd Font icons
+
+If the terminal uses a Nerd Font, such as FiraCode Nerd Font, the workspace group can show icons. They replace three symbols. Set the git config key `rstat.nerdfont` to true:
+
+```sh
+git config --global rstat.nerdfont true
+```
+
+| Count | Default | Nerd Font | Nerd Font name |
+|---|---|---|---|
+| stacks | `⧉` | `` (U+EBD2) | `nf-cod-layers` |
+| lanes (branches) | `⑂` | `` (U+F418) | `nf-oct-git_branch` |
+| pull requests | `#` | `` (U+F407) | `nf-oct-git_pull_request` |
+
+The other symbols do not change, and the key is off by default. It takes the boolean forms of git, such as `true`, `yes`, `on` and `1`. A value that is not a boolean works as false, and rstat adds a note to `notes`.
+
+rstat reads the key as it reads `rstat.vcs` (see "How detection works"). The value in the repository wins over the global value, and `git -c` has no effect. Each icon takes one cell, as each default symbol does, so the zsh prompt stays aligned. Decision record 0013 gives the rules.
+
 ## JSON
 
 `rstat status` and `rstat status --json` print the same JSON on one line.
@@ -102,7 +120,7 @@ Schema, version 1. A field that does not apply is absent, never null or zero.
 - `upstream`: `{"ahead": n, "behind": n}`. Present only when the branch has an upstream and its remote-tracking ref exists. The numbers are as of the last fetch.
 - `operation`: present only during an operation that stopped. `kind` is `rebase`, `bisect`, `am`, `merge`, `cherry-pick` or `revert`. A rebase or a bisect that started on a branch adds `branch`. A bisect from a detached HEAD adds `commit`, a short id. Only one operation shows, the first of that list.
 - `changes`: always present, with five booleans: `conflict` (both sides changed a file), `deleted` (unstaged delete), `untracked`, `changed` (unstaged change), `staged`.
-- `notes`: a list of sentences for a person, such as why rstat did not use the adapter that `rstat.vcs` names. Absent when there is no note. The prompt line does not show them.
+- `notes`: a list of sentences for a person. One tells why rstat did not use the adapter that `rstat.vcs` names. One tells that `rstat.nerdfont` has a value that is not a boolean. Absent when there is no note. The prompt line does not show them.
 - `stacks`: from the GitButler adapter only. The stacks of the workspace, in the order of the parents of the workspace commit. A workspace with no lane gives `[]`. Absent when rstat cannot read the target. Each stack has `lanes`, the top lane first. A lane has these fields:
   - `name`: the branch.
   - `count`: the commits of the lane that the target and the lanes below it do not have.
