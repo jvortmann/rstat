@@ -79,6 +79,13 @@ Schema, version 1. A field that does not apply is absent, never null or zero.
 - `operation`: present only during an operation that stopped. `kind` is `rebase`, `bisect`, `am`, `merge`, `cherry-pick` or `revert`. A rebase or a bisect that started on a branch adds `branch`. A bisect from a detached HEAD adds `commit`, a short id. Only one operation shows, the first of that list.
 - `changes`: always present, with five booleans: `conflict` (both sides changed a file), `deleted` (unstaged delete), `untracked`, `changed` (unstaged change), `staged`.
 - `notes`: a list of sentences for a person, such as why rstat did not use the adapter that `rstat.vcs` names. Absent when there is no note. The prompt line does not show them.
+- `stacks`: from the GitButler adapter only. The stacks of the workspace, in the order of the parents of the workspace commit. A workspace with no lane gives `[]`. Absent when rstat cannot read the target. Each stack has `lanes`, the top lane first. A lane has these fields:
+  - `name`: the branch.
+  - `count`: the commits of the lane that the target and the lanes below it do not have.
+  - `unpushed`: the commits of `count` that the remote branch of the lane does not have. With no remote branch, all of them.
+  - `remote`: the remote branch, such as `origin/lane-a`. Absent when there is none.
+  - `conflicted`: the commits of `count` that GitButler marked as conflicted.
+  - `commits`: the 8 newest commits, newest first, each with `id`, `title` and `conflicted`.
 
 Outside a repository, and before the first commit: no output, exit 0. The records in `docs/decisions/` hold the details.
 
@@ -141,7 +148,7 @@ Then run `mise install`.
 
 ## Limits
 
-- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The prompt line and the other fields stay in the plain form, such as `[gitbutler/workspace][•]`. Target counts, lanes and stacks come in a later release.
+- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes. The prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
 
