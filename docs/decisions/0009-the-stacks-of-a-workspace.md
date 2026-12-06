@@ -56,8 +56,8 @@ Plain git has all of these facts:
   keeps it.
 - **The limit of 8 commits** is one constant, `COMMITS_PER_LANE`. The sidebar
   of the app shows about 8 commits, then "… N more". A consumer gets the
-  number of the other commits from `count`. The plan keeps the limit as an
-  open question.
+  number of the other commits from `count`. The user confirmed the limit of
+  8 on 2026-12-06 (decision 39 of the plan).
 
 ## Deferred
 

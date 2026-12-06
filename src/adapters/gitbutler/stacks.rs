@@ -14,7 +14,6 @@ const TECHNICAL_BRANCHES: &str = "gitbutler/";
 const CONFLICT_TRAILER: &str = "GitButler-Conflict";
 
 /// The most commits that the JSON lists for one lane, as the sidebar of the app shows.
-/// The plan keeps this limit as an open question.
 const COMMITS_PER_LANE: usize = 8;
 
 /// The stacks of the workspace in `repo`, or `None` when the target is unknown.
