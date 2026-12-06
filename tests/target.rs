@@ -258,6 +258,41 @@ fn the_prompt_line_of_the_trunk_flow_shows_the_commits_that_the_target_lacks() {
     assert_eq!(prompt_of(&repo), "[trunk →main ↑1 !1][⧉0]\n");
 }
 
+#[test]
+fn the_prompt_line_of_a_workspace_paints_each_count_with_the_colors_of_the_style() {
+    let repo = Repo::init("main").commit("README");
+    let elsewhere = commit_elsewhere(&repo, "HEAD");
+    track(&repo, "origin", "main", &elsewhere);
+    set_remote_head(&repo, "origin", "main");
+    repo.git(&["branch", "trunk"]);
+    let repo = repo.commit("only-main.txt");
+    repo.git(&["switch", "--quiet", "trunk"]);
+    let repo = repo
+        .commit("t.txt")
+        .lane("lane-a", "a.txt")
+        .gitbutler_project("refs/heads/trunk")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    rstat_in(repo.path())
+        .args(["--shell", "ansi"])
+        .assert()
+        .success()
+        .stdout(concat!(
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b(B\x1b[m\x1b[1mtrunk\x1b(B\x1b[m ",
+            "\x1b[36m→main 1\x1b(B\x1b[m ",
+            "\x1b[36m↑1\x1b(B\x1b[m ",
+            "\x1b[31m↓1\x1b(B\x1b[m ",
+            "\x1b[31m!1\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m",
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b[34m⧉1\x1b(B\x1b[m ",
+            "\x1b[34m⑂1\x1b(B\x1b[m ",
+            "\x1b[36m↑1\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m\n",
+        ));
+}
+
 /// Adds the remote `remote` with no repository behind it, and gives `branch` the upstream
 /// `<remote>/<branch>` at the commit `at`. `rstat` never contacts a remote, so the
 /// remote-tracking ref is enough.

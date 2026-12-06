@@ -73,17 +73,21 @@ fn workspace(status: &Status, painter: &Painter) -> String {
     }
     if let Some(target) = &status.target {
         let mut parts = vec![painter.paint(&style.branch, &target.branch)];
-        parts.extend(upstream_counts(&target.upstream, style));
+        parts.extend(upstream_counts(&target.upstream, painter));
         if let Some(publish) = &target.publish {
             // The name of the publish branch shows also when nothing waits.
             let mut fast_forward = format!("{}{}", style.symbols.fast_forward, publish.branch);
             if publish.fast_forward > 0 {
                 fast_forward += &format!("{}{}", style.separator, publish.fast_forward);
             }
-            parts.push(fast_forward);
-            parts.extend(upstream_counts(&publish.upstream, style));
+            parts.push(painter.paint(&style.fast_forward, &fast_forward));
+            parts.extend(upstream_counts(&publish.upstream, painter));
             if let Some(not_in_target) = publish.not_in_target {
-                parts.extend(count(&style.symbols.not_in_target, not_in_target));
+                parts.extend(painter.count(
+                    &style.not_in_target,
+                    &style.symbols.not_in_target,
+                    not_in_target,
+                ));
             }
         }
         line += &painter.bracket(&parts.join(&style.separator));
@@ -92,10 +96,11 @@ fn workspace(status: &Status, painter: &Painter) -> String {
         let lanes = stacks.iter().flat_map(|stack| &stack.lanes);
         let unpushed: usize = lanes.clone().map(|lane| lane.unpushed).sum();
         // The stack count shows also as zero, so the group is never empty.
-        let parts: Vec<String> = [format!("{}{}", style.symbols.stacks, stacks.len())]
+        let stack_count = format!("{}{}", style.symbols.stacks, stacks.len());
+        let parts: Vec<String> = [painter.paint(&style.stacks, &stack_count)]
             .into_iter()
-            .chain(count(&style.symbols.lanes, lanes.count()))
-            .chain(count(&style.symbols.unpushed, unpushed))
+            .chain(painter.count(&style.lanes, &style.symbols.lanes, lanes.count()))
+            .chain(painter.count(&style.unpushed, &style.symbols.unpushed, unpushed))
             .collect();
         line += &painter.bracket(&parts.join(&style.separator));
     }
@@ -108,22 +113,18 @@ fn workspace(status: &Status, painter: &Painter) -> String {
 }
 
 /// The commits to push and the commits to pull of a branch, each when it is not zero.
-fn upstream_counts(upstream: &Option<Upstream>, style: &Style) -> Vec<String> {
+fn upstream_counts(upstream: &Option<Upstream>, painter: &Painter) -> Vec<String> {
     let Some(upstream) = upstream else {
         return Vec::new();
     };
+    let style = painter.style;
     [
-        count(&style.symbols.ahead, upstream.ahead),
-        count(&style.symbols.behind, upstream.behind),
+        painter.count(&style.ahead, &style.symbols.ahead, upstream.ahead),
+        painter.count(&style.behind, &style.symbols.behind, upstream.behind),
     ]
     .into_iter()
     .flatten()
     .collect()
-}
-
-/// The symbol and the count, or `None` when the count is zero.
-fn count(symbol: &str, count: usize) -> Option<String> {
-    (count > 0).then(|| format!("{symbol}{count}"))
 }
 
 /// The marks of the kinds of change, each with its paint.
@@ -187,6 +188,11 @@ impl Painter<'_> {
         line.push_str(text);
         self.shell.zero_width(&mut line, &self.style.reset);
         line
+    }
+
+    /// The symbol and the count with the paint, or `None` when the count is zero.
+    fn count(&self, paint: &[Code], symbol: &str, count: usize) -> Option<String> {
+        (count > 0).then(|| self.paint(paint, &format!("{symbol}{count}")))
     }
 
     fn bracket(&self, text: &str) -> String {

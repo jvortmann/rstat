@@ -21,6 +21,11 @@ pub struct Style {
     pub untracked: Paint,
     pub changed: Paint,
     pub staged: Paint,
+    pub fast_forward: Paint,
+    pub not_in_target: Paint,
+    pub stacks: Paint,
+    pub lanes: Paint,
+    pub unpushed: Paint,
     pub symbols: Symbols,
     /// The text before each group.
     pub open: String,
@@ -67,6 +72,11 @@ impl Default for Style {
             untracked: vec![Code::Color(4)],
             changed: vec![Code::Color(3)],
             staged: vec![Code::Color(2)],
+            fast_forward: vec![Code::Color(6)],
+            not_in_target: vec![Code::Color(1)],
+            stacks: vec![Code::Color(4)],
+            lanes: vec![Code::Color(4)],
+            unpushed: vec![Code::Color(6)],
             symbols: Symbols {
                 ahead: "↑".into(),
                 behind: "↓".into(),
@@ -102,6 +112,11 @@ impl Style {
             &mut self.untracked,
             &mut self.changed,
             &mut self.staged,
+            &mut self.fast_forward,
+            &mut self.not_in_target,
+            &mut self.stacks,
+            &mut self.lanes,
+            &mut self.unpushed,
         ];
         for paint in paints {
             paint.clear();
