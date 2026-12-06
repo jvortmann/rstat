@@ -98,7 +98,10 @@ fn target_group(target: &Target, painter: &Painter) -> String {
     parts.extend(upstream_counts(&target.upstream, painter));
     if let Some(publish) = &target.publish {
         // The name of the publish branch shows also when nothing waits.
-        let mut fast_forward = format!("{}{}", style.symbols.fast_forward, publish.branch);
+        let mut fast_forward = format!(
+            "{}{}{}",
+            style.symbols.fast_forward, style.separator, publish.branch
+        );
         if publish.fast_forward > 0 {
             fast_forward += &format!("{}{}", style.separator, publish.fast_forward);
         }
