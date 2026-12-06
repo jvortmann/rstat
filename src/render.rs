@@ -87,11 +87,12 @@ fn workspace(status: &Status, painter: &Painter) -> String {
     line
 }
 
-/// The target branch, and the commits that wait between it and the remote.
+/// The two marks, the target branch, and the commits that wait between it and the remote.
 fn target_group(target: &Target, painter: &Painter) -> String {
     let style = painter.style;
     let mut parts = vec![
         painter.paint(&style.gitbutler, &style.symbols.gitbutler),
+        painter.paint(&style.target, &style.symbols.target),
         painter.paint(&style.branch, &target.branch),
     ];
     parts.extend(upstream_counts(&target.upstream, painter));

@@ -22,6 +22,7 @@ pub struct Style {
     pub changed: Paint,
     pub staged: Paint,
     pub gitbutler: Paint,
+    pub target: Paint,
     pub fast_forward: Paint,
     pub not_in_target: Paint,
     pub stacks: Paint,
@@ -49,6 +50,8 @@ pub struct Symbols {
     pub staged: String,
     /// The mark of GitButler mode, at the start of the target group.
     pub gitbutler: String,
+    /// Comes before the name of the target branch.
+    pub target: String,
     /// Comes before the publish branch of the trunk flow. The commits that wait for the
     /// fast-forward of that branch follow it.
     pub fast_forward: String,
@@ -79,6 +82,7 @@ impl Default for Style {
             changed: vec![Code::Color(3)],
             staged: vec![Code::Color(2)],
             gitbutler: vec![Code::Color(4)],
+            target: vec![Code::Reset, Code::Bold],
             fast_forward: vec![Code::Color(6)],
             not_in_target: vec![Code::Color(1)],
             stacks: vec![Code::Color(4)],
@@ -94,6 +98,7 @@ impl Default for Style {
                 changed: "•".into(),
                 staged: "•".into(),
                 gitbutler: "⧓".into(),
+                target: "◎".into(),
                 fast_forward: "→".into(),
                 not_in_target: "!".into(),
                 stacks: "⧉".into(),
@@ -123,6 +128,7 @@ impl Style {
             &mut self.changed,
             &mut self.staged,
             &mut self.gitbutler,
+            &mut self.target,
             &mut self.fast_forward,
             &mut self.not_in_target,
             &mut self.stacks,
