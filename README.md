@@ -36,17 +36,17 @@ Other states:
 
 ### In a GitButler workspace
 
-In a GitButler project, the line describes the workspace, as the GitButler app does, and not the branch of HEAD. In the trunk flow, the target `trunk` has 2 commits that wait for the fast-forward of `main`. The workspace has 2 stacks with 3 lanes, 1 open pull request and 4 lane commits to push:
+In a GitButler project, the line describes the workspace, as the GitButler app does, and not the branch of HEAD. In the trunk flow, the target `trunk` has 2 commits that wait for the fast-forward of `main`. `main` has 1 commit to push. The workspace has 2 stacks with 3 lanes, 1 open pull request and 4 lane commits to push:
 
 ```console
 $ rstat --no-color
-[trunk →main 2][⧉2 ⑂3 #1 ↑4][•]
+[⧓ ◎ trunk → main 2 ↑1][⧉2 ⑂3 #1 ↑4][•]
 ```
 
-The first group is the target branch, in bold:
+The first group is the target. It starts with `⧓`, the mark of GitButler mode (blue). Then come `◎`, the mark of the target, and the target branch, in bold:
 
-- With an upstream: `↑N` commits to push (cyan) and `↓N` commits to pull (red), such as `[main ↑2 ↓1]`.
-- In the trunk flow, with no upstream: `→main N`, the commits that wait for the fast-forward of `main` (cyan). Then `↑N` and `↓N` of `main` against its upstream, and `!N`, the commits of `main` that the target does not have (red).
+- With an upstream: `↑N` commits to push (cyan) and `↓N` commits to pull (red), such as `[⧓ ◎ main ↑2 ↓1]`.
+- In the trunk flow, with no upstream: `→ main N`, the commits that wait for the fast-forward of `main` (cyan). Then `↑N` and `↓N` of `main` against its upstream, and `!N`, the commits of `main` that the target does not have (red).
 
 The second group is the workspace:
 
@@ -54,7 +54,7 @@ The second group is the workspace:
 - `#N` lanes with an open or a draft pull request (green). The count comes from the PR cache of GitButler.
 - `↑N` lane commits that their remote branches do not have (cyan).
 
-A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group. Decision record 0012 gives the rules.
+A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group, before the target group. Decision record 0012 gives the rules.
 
 Options, also valid after `status`. Both have no effect on `status` yet, because it prints JSON:
 
