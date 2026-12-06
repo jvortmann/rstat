@@ -14,6 +14,10 @@ const WORKSPACE_BRANCHES: [&str; 2] = ["gitbutler/workspace", "gitbutler/integra
 pub struct GitButler;
 
 impl Adapter for GitButler {
+    fn name(&self) -> &'static str {
+        "gitbutler"
+    }
+
     fn applies(&self, folder: &Folder) -> Result<bool, Error> {
         let Some(repo) = folder.git()? else {
             return Ok(false);

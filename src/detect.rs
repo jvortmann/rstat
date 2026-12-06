@@ -5,11 +5,17 @@ use std::path::Path;
 
 use crate::{Error, Status, git};
 
+/// The git config key that picks the adapter: `auto`, or the name of an adapter.
+const VCS_SETTING: &str = "rstat.vcs";
+
 /// One kind of repository, such as git or a GitButler workspace.
 ///
 /// Detection calls `status` only after `applies` returned `true` for the same folder.
 /// An adapter fills the model and prints nothing.
 pub trait Adapter {
+    /// The value of the setting `rstat.vcs` that selects this adapter, such as `git`.
+    fn name(&self) -> &'static str;
+
     /// Says whether this adapter reads the repository whose top folder is `folder`.
     fn applies(&self, folder: &Folder) -> Result<bool, Error>;
 
@@ -34,6 +40,12 @@ impl<'a> Folder<'a> {
         }
     }
 
+    /// The value of the git config key `rstat.vcs` of the repository in this folder, or
+    /// `None` when it is not set.
+    pub fn vcs_setting(&self) -> Result<Option<String>, Error> {
+        Ok(self.git()?.and_then(|repo| repo.config_value(VCS_SETTING)))
+    }
+
     /// The git repository whose top folder is this folder, or `None`.
     pub fn git(&self) -> Result<Option<&git::Repo>, Error> {
         if let Some(repo) = self.git.get() {
@@ -44,11 +56,21 @@ impl<'a> Folder<'a> {
     }
 }
 
-/// Walks up from `start`. In each folder, it asks the adapters in their order,
-/// the most specific first, and uses the first that applies.
+/// Walks up from `start`. In each folder, it uses the adapter that the setting
+/// `rstat.vcs` names, when that adapter applies. Otherwise it asks the adapters in
+/// their order, the most specific first, and uses the first that applies.
 pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>, Error> {
     for path in start.ancestors() {
         let folder = Folder::new(path);
+        let setting = folder.vcs_setting()?;
+        let forced = adapters
+            .iter()
+            .find(|adapter| Some(adapter.name()) == setting.as_deref());
+        if let Some(adapter) = forced
+            && adapter.applies(&folder)?
+        {
+            return adapter.status(&folder);
+        }
         for adapter in adapters {
             if adapter.applies(&folder)? {
                 return adapter.status(&folder);

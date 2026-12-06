@@ -120,6 +120,44 @@ fn a_target_key_outside_the_repository_config_makes_no_gitbutler_project() {
 }
 
 #[test]
+fn the_vcs_setting_git_reads_a_gitbutler_workspace_as_plain_git() {
+    let repo = a_gitbutler_workspace();
+    repo.git(&["config", "rstat.vcs", "git"]);
+
+    assert_eq!(status_json(repo.path())["workspace"], "plain");
+}
+
+#[test]
+fn the_vcs_setting_in_the_repository_wins_over_the_global_one() {
+    // The value in the repository, and the workspace that rstat reports.
+    let cases = [(None, "plain"), (Some("auto"), "gitbutler")];
+    let global = GlobalConfig::with(&[("rstat.vcs", "git")]);
+    for (local, workspace) in cases {
+        let repo = a_gitbutler_workspace();
+        if let Some(local) = local {
+            repo.git(&["config", "rstat.vcs", local]);
+        }
+
+        let status =
+            json_of(rstat_with_global_config(repo.path(), &global).args(["status", "--json"]));
+
+        assert_eq!(status["workspace"], workspace, "repository value {local:?}");
+    }
+}
+
+#[test]
+fn the_vcs_setting_in_the_environment_wins_over_the_repository_one() {
+    let repo = a_gitbutler_workspace();
+    repo.git(&["config", "rstat.vcs", "auto"]);
+    let mut rstat = rstat_in(repo.path());
+    config_in_env(&mut rstat, "rstat.vcs", "git");
+
+    let status = json_of(rstat.args(["status", "--json"]));
+
+    assert_eq!(status["workspace"], "plain");
+}
+
+#[test]
 fn rstat_starts_no_but_process_in_a_gitbutler_workspace() {
     let repo = with_a_lane()
         .gitbutler_project("refs/heads/main")
@@ -776,6 +814,13 @@ fn the_status_command_prints_json_without_the_json_flag() {
 /// A repository with a commit on `main` and one on the branch `lane-a`. HEAD is on `lane-a`.
 fn with_a_lane() -> Repo {
     Repo::init("main").commit("README").lane("lane-a", "a.txt")
+}
+
+/// A GitButler workspace with the target `main` and the lane `lane-a`.
+fn a_gitbutler_workspace() -> Repo {
+    with_a_lane()
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"])
 }
 
 /// The start of each case of the zsh prompt test: the branch `main`,

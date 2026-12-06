@@ -7,6 +7,10 @@ use crate::{Error, Status, Vcs, git};
 pub struct Git;
 
 impl Adapter for Git {
+    fn name(&self) -> &'static str {
+        "git"
+    }
+
     fn applies(&self, folder: &Folder) -> Result<bool, Error> {
         Ok(folder.git()?.is_some())
     }

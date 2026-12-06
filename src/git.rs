@@ -34,6 +34,15 @@ impl Repo {
         }))
     }
 
+    /// The value of the config key `key`, such as `core.bare`, or `None` when it is not set.
+    /// A value in the repository wins over the global value, as in git.
+    pub fn config_value(&self, key: &str) -> Option<String> {
+        self.repo
+            .config_snapshot()
+            .string(key)
+            .map(|value| value.to_string())
+    }
+
     /// The value of the config key `key`, such as `core.bare`, in the config file of the
     /// repository, or `None` when that file does not set it. The global and the system
     /// config and the environment have no effect.

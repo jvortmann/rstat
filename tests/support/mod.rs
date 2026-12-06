@@ -306,9 +306,10 @@ const OUTER_REPOSITORY: [&str; 4] = [
 ];
 
 /// Keeps the git config of the user out of the tests.
-const ISOLATION: [(&str, &str); 2] = [
+const ISOLATION: [(&str, &str); 3] = [
     ("GIT_CONFIG_GLOBAL", "/dev/null"),
     ("GIT_CONFIG_NOSYSTEM", "1"),
+    ("GIT_CONFIG_COUNT", "0"),
 ];
 
 fn isolate(git: &mut StdCommand) {
