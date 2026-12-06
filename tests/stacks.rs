@@ -4,7 +4,7 @@ mod support;
 use std::path::Path;
 
 use serde_json::json;
-use support::{Repo, rstat_in};
+use support::{Repo, each_lane, lanes_with, list, rstat_in, values_of};
 
 #[test]
 fn a_workspace_with_no_lane_reports_no_stack() {
@@ -291,11 +291,6 @@ fn four_lanes_in_three_stacks() -> Repo {
         .gitbutler_workspace("gitbutler/workspace", &["lane-d", "lane-b", "lane-c"])
 }
 
-/// The lanes of each stack in `stacks`, each lane as the list of its values for `fields`.
-fn lanes_with(stacks: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
-    each_lane(stacks, |lane| values_of(lane, fields))
-}
-
 /// The commits of each lane of each stack in `stacks`, each commit as the list of its
 /// values for `fields`.
 fn commits_with(stacks: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
@@ -305,35 +300,6 @@ fn commits_with(stacks: &serde_json::Value, fields: &[&str]) -> serde_json::Valu
             .map(|commit| values_of(commit, fields))
             .collect()
     })
-}
-
-/// The stacks of `stacks`, with `of_lane` of each lane in place of the lane.
-fn each_lane(
-    stacks: &serde_json::Value,
-    of_lane: impl Fn(&serde_json::Value) -> serde_json::Value,
-) -> serde_json::Value {
-    list(stacks, "stacks")
-        .iter()
-        .map(|stack| {
-            let lanes: Vec<_> = list(&stack["lanes"], "lanes")
-                .iter()
-                .map(&of_lane)
-                .collect();
-            serde_json::Value::from(lanes)
-        })
-        .collect()
-}
-
-/// The values of `fields` in the object `value`, as a list.
-fn values_of(value: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
-    fields.iter().map(|field| value[field].clone()).collect()
-}
-
-/// The items of the list `value`. It panics with `name` when `value` is no list.
-fn list<'a>(value: &'a serde_json::Value, name: &str) -> &'a Vec<serde_json::Value> {
-    value
-        .as_array()
-        .unwrap_or_else(|| panic!("{name} is no list: {value}"))
 }
 
 /// Runs `rstat status --json` in `dir` and returns the field `stacks`.

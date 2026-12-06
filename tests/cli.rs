@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 mod support;
 
 use std::os::unix::fs::PermissionsExt;
@@ -6,9 +7,9 @@ use std::path::Path;
 use predicates::prelude::*;
 use serde_json::json;
 
-use assert_cmd::Command;
 use support::{
-    GlobalConfig, Repo, config_in_env, rstat_in, rstat_with_global_config, zsh_in, zsh_in_terminal,
+    GlobalConfig, Repo, config_in_env, failing_stub, json_of, rstat_in, rstat_with_global_config,
+    zsh_in, zsh_in_terminal,
 };
 
 #[test]
@@ -919,17 +920,6 @@ fn diverge(repo: &Repo, on_side: impl FnOnce(&Repo), on_main: impl FnOnce(&Repo)
     repo.git(&["commit", "--quiet", "--message", "Main"]);
 }
 
-/// Writes a program `name` in `dir` that adds its arguments to a file and fails.
-/// It returns the path of that file, which exists only after a call.
-fn failing_stub(dir: &Path, name: &str) -> std::path::PathBuf {
-    let calls = dir.join("calls");
-    let program = dir.join(name);
-    let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", calls.display());
-    std::fs::write(&program, script).unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
-    calls
-}
-
 /// The `changes` of the JSON, with only the flags in `set` true.
 fn changes(set: &[&str]) -> serde_json::Value {
     let flags = ["conflict", "deleted", "untracked", "changed", "staged"];
@@ -956,16 +946,4 @@ fn status_json(dir: &Path) -> serde_json::Value {
 /// Runs `rstat` with `args` in `dir` and reads its JSON output.
 fn json_from(dir: &Path, args: &[&str]) -> serde_json::Value {
     json_of(rstat_in(dir).args(args))
-}
-
-/// Runs `rstat` and reads its JSON output.
-fn json_of(rstat: &mut Command) -> serde_json::Value {
-    let output = rstat.assert().success();
-    let stdout = &output.get_output().stdout;
-    serde_json::from_slice(stdout).unwrap_or_else(|error| {
-        panic!(
-            "stdout is not JSON ({error}): {:?}",
-            String::from_utf8_lossy(stdout)
-        )
-    })
 }

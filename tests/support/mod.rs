@@ -1,8 +1,10 @@
-//! Test support: throwaway repositories and a `rstat` command that runs in them.
+//! Test support: throwaway repositories, a `rstat` command that runs in them, readers of
+//! its JSON, and a stub program that fails.
 
 use std::fs::File;
 use std::io::Read;
 use std::os::fd::FromRawFd;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command as StdCommand, Output, Stdio};
 
@@ -231,6 +233,63 @@ pub fn rstat_in(dir: &Path) -> Command {
         rstat.env_remove(key);
     }
     rstat
+}
+
+/// Runs `rstat` and reads its JSON output.
+pub fn json_of(rstat: &mut Command) -> serde_json::Value {
+    let output = rstat.assert().success();
+    let stdout = &output.get_output().stdout;
+    serde_json::from_slice(stdout).unwrap_or_else(|error| {
+        panic!(
+            "stdout is not JSON ({error}): {:?}",
+            String::from_utf8_lossy(stdout)
+        )
+    })
+}
+
+/// The lanes of each stack in `stacks`, each lane as the list of its values for `fields`.
+pub fn lanes_with(stacks: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
+    each_lane(stacks, |lane| values_of(lane, fields))
+}
+
+/// The stacks of `stacks`, with `of_lane` of each lane in place of the lane.
+pub fn each_lane(
+    stacks: &serde_json::Value,
+    of_lane: impl Fn(&serde_json::Value) -> serde_json::Value,
+) -> serde_json::Value {
+    list(stacks, "stacks")
+        .iter()
+        .map(|stack| {
+            let lanes: Vec<_> = list(&stack["lanes"], "lanes")
+                .iter()
+                .map(&of_lane)
+                .collect();
+            serde_json::Value::from(lanes)
+        })
+        .collect()
+}
+
+/// The values of `fields` in the object `value`, as a list.
+pub fn values_of(value: &serde_json::Value, fields: &[&str]) -> serde_json::Value {
+    fields.iter().map(|field| value[field].clone()).collect()
+}
+
+/// The items of the list `value`. It panics with `name` when `value` is no list.
+pub fn list<'a>(value: &'a serde_json::Value, name: &str) -> &'a Vec<serde_json::Value> {
+    value
+        .as_array()
+        .unwrap_or_else(|| panic!("{name} is no list: {value}"))
+}
+
+/// Writes a program `name` in `dir` that adds its arguments to a file and fails.
+/// It returns the path of that file, which exists only after a call.
+pub fn failing_stub(dir: &Path, name: &str) -> std::path::PathBuf {
+    let calls = dir.join("calls");
+    let program = dir.join(name);
+    let script = format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 1\n", calls.display());
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    calls
 }
 
 /// zsh with no startup files, which runs `script` in `dir`. `$RSTAT` holds the path of
