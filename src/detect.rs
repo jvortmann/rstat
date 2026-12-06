@@ -8,6 +8,9 @@ use crate::{Error, Status, git};
 /// The git config key that picks the adapter: `auto`, or the name of an adapter.
 const VCS_SETTING: &str = "rstat.vcs";
 
+/// The value of `rstat.vcs` that lets detection pick the adapter. It is the default.
+const AUTO: &str = "auto";
+
 /// One kind of repository, such as git or a GitButler workspace.
 ///
 /// Detection calls `status` only after `applies` returned `true` for the same folder.
@@ -59,22 +62,30 @@ impl<'a> Folder<'a> {
 /// Walks up from `start`. In each folder, it uses the adapter that the setting
 /// `rstat.vcs` names, when that adapter applies. Otherwise it asks the adapters in
 /// their order, the most specific first, and uses the first that applies. Then the
-/// status gets a note when the named adapter did not apply.
+/// status gets a note when the setting has an unknown value, or when the named adapter
+/// did not apply.
 pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>, Error> {
     for path in start.ancestors() {
         let folder = Folder::new(path);
         let setting = folder.vcs_setting()?;
         let mut notes = Vec::new();
-        let forced = adapters
-            .iter()
-            .find(|adapter| Some(adapter.name()) == setting.as_deref());
+        let forced = match setting.as_deref() {
+            None | Some(AUTO) => None,
+            Some(value) => {
+                let named = adapters.iter().find(|adapter| adapter.name() == value);
+                if named.is_none() {
+                    notes.push(unknown_value_note(value, adapters));
+                }
+                named
+            }
+        };
         if let Some(adapter) = forced {
             if adapter.applies(&folder)? {
                 return adapter.status(&folder);
             }
             notes.push(format!(
                 "{VCS_SETTING} is {0}, but the {0} adapter does not apply to this repository. \
-                 rstat uses auto.",
+                 rstat uses {AUTO}.",
                 adapter.name()
             ));
         }
@@ -86,4 +97,21 @@ pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>,
         }
     }
     Ok(None)
+}
+
+/// The note for a value of `rstat.vcs` that names no adapter. It quotes the value, which
+/// can be empty, and lists the values.
+fn unknown_value_note(value: &str, adapters: &[&dyn Adapter]) -> String {
+    let mut values: Vec<&str> = std::iter::once(AUTO)
+        .chain(adapters.iter().map(|adapter| adapter.name()))
+        .collect();
+    let last = values.pop().unwrap_or(AUTO);
+    let values = if values.is_empty() {
+        last.to_string()
+    } else {
+        format!("{} and {last}", values.join(", "))
+    };
+    format!(
+        "{VCS_SETTING} has the unknown value \"{value}\". rstat uses {AUTO}. The values are {values}."
+    )
 }

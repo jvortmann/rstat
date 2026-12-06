@@ -179,6 +179,26 @@ fn the_vcs_setting_gitbutler_falls_back_to_plain_git_with_a_note_where_it_does_n
 }
 
 #[test]
+fn an_unknown_vcs_setting_works_as_auto_with_a_note() {
+    let note = "rstat.vcs has the unknown value \"GitButler\". rstat uses auto. The values are \
+                auto, gitbutler and git.";
+    // The value of the setting, and the notes that rstat reports.
+    let cases = [("auto", json!(null)), ("GitButler", json!([note]))];
+    for (value, notes) in cases {
+        let repo = a_gitbutler_workspace();
+        repo.git(&["config", "rstat.vcs", value]);
+
+        let status = status_json(repo.path());
+
+        assert_eq!(
+            (&status["workspace"], &status["notes"]),
+            (&json!("gitbutler"), &notes),
+            "{value}"
+        );
+    }
+}
+
+#[test]
 fn rstat_starts_no_but_process_in_a_gitbutler_workspace() {
     let repo = with_a_lane()
         .gitbutler_project("refs/heads/main")
