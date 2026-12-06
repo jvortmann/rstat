@@ -132,9 +132,19 @@ fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> R
             });
         }
     }
+    let remote = remote_branch(repo, &branch.name)?;
+    let unpushed = match &remote {
+        Some(remote) => {
+            hidden.push(remote.tip);
+            repo.commits_between(branch.tip, &hidden)?.len()
+        }
+        None => commits.len(),
+    };
     Ok(Lane {
         name: branch.name.clone(),
         count: commits.len(),
+        unpushed,
+        remote: remote.map(|remote| remote.name),
         conflicted,
         commits: listed,
     })
@@ -152,4 +162,22 @@ fn is_conflicted(facts: &CommitFacts) -> bool {
         .iter()
         .any(|name| name == ".auto-resolution" || name.starts_with(".conflict-"));
     trailer && entry
+}
+
+/// The remote branch of the lane `name`: its upstream, else the first
+/// `refs/remotes/<remote>/<name>` that exists, with the remotes in their order by name.
+fn remote_branch(repo: &Repo, name: &str) -> Result<Option<Branch>, Error> {
+    if let Some(upstream) = repo.upstream_branch(name)? {
+        return Ok(Some(upstream));
+    }
+    for remote in repo.remote_names() {
+        let remote_branch = format!("{remote}/{name}");
+        if let Some(tip) = repo.ref_commit(&format!("refs/remotes/{remote_branch}"))? {
+            return Ok(Some(Branch {
+                name: remote_branch,
+                tip,
+            }));
+        }
+    }
+    Ok(None)
 }

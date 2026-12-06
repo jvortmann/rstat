@@ -159,6 +159,56 @@ fn a_lane_counts_its_conflicted_commits_also_after_the_8_that_it_lists() {
     );
 }
 
+#[test]
+fn a_lane_counts_the_commits_that_its_upstream_lacks_or_all_with_no_upstream() {
+    let repo = Repo::init("main")
+        .commit("README")
+        .lane("pushed", "p1.txt")
+        .commit("p2.txt");
+    repo.git(&["switch", "--quiet", "main"]);
+    let repo = repo.lane("never-pushed", "n.txt");
+    repo.git(&["remote", "add", "origin", "/nonexistent"]);
+    repo.git(&[
+        "update-ref",
+        "refs/remotes/origin/pushed-remote",
+        "pushed~1",
+    ]);
+    repo.git(&["config", "branch.pushed.remote", "origin"]);
+    repo.git(&["config", "branch.pushed.merge", "refs/heads/pushed-remote"]);
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["pushed", "never-pushed"]);
+
+    assert_eq!(
+        lanes_with(&stacks_of(repo.path()), &["name", "unpushed", "remote"]),
+        json!([
+            [["pushed", 1, "origin/pushed-remote"]],
+            [["never-pushed", 1, null]]
+        ])
+    );
+}
+
+#[test]
+fn a_lane_with_no_upstream_compares_with_the_remote_branch_of_its_name_on_the_first_remote() {
+    let repo = Repo::init("main")
+        .commit("README")
+        .lane("lane-a", "a1.txt")
+        .commit("a2.txt");
+    for remote in ["upstream", "fork"] {
+        repo.git(&["remote", "add", remote, "/nonexistent"]);
+        let remote_branch = format!("refs/remotes/{remote}/lane-a");
+        repo.git(&["update-ref", &remote_branch, "lane-a~1"]);
+    }
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    assert_eq!(
+        lanes_with(&stacks_of(repo.path()), &["unpushed", "remote"]),
+        json!([[[1, "fork/lane-a"]]])
+    );
+}
+
 /// A workspace with the lane `lane-a`, whose commits have the marks of a conflicted
 /// commit of GitButler: the trailer `GitButler-Conflict`, and entries in the root tree.
 fn with_conflicted_commits() -> Repo {

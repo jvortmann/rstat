@@ -54,6 +54,30 @@ impl Repo {
         Ok(commit.0.attach(&self.repo).shorten()?.to_string())
     }
 
+    /// The upstream of the local branch `name`, from `branch.<name>.remote` and
+    /// `branch.<name>.merge`, or `None` when it has none or its ref does not exist.
+    pub fn upstream_branch(&self, name: &str) -> Result<Option<Branch>, Error> {
+        let Some(branch) = self
+            .repo
+            .try_find_reference(&format!("refs/heads/{name}"))?
+        else {
+            return Ok(None);
+        };
+        let Some(tracking) = self
+            .repo
+            .branch_remote_tracking_ref_name(branch.name(), gix::remote::Direction::Fetch)
+        else {
+            return Ok(None);
+        };
+        let Some(mut reference) = self.repo.try_find_reference(tracking?.as_ref())? else {
+            return Ok(None);
+        };
+        Ok(Some(Branch {
+            name: reference.name().shorten().to_string(),
+            tip: CommitId(reference.peel_to_id()?.detach()),
+        }))
+    }
+
     /// The commit that HEAD points to.
     pub fn head_commit(&self) -> Result<CommitId, Error> {
         Ok(CommitId(self.repo.head_id()?.detach()))

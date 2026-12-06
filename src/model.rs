@@ -139,6 +139,12 @@ pub struct Lane {
     pub name: String,
     /// The commits of the lane that the target and the lanes below it do not have.
     pub count: usize,
+    /// The commits of `count` that the remote branch of the lane does not have. With no
+    /// remote branch, all of them.
+    pub unpushed: usize,
+    /// The short name of the remote branch of the lane, such as `origin/lane-a`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remote: Option<String>,
     /// The commits of `count` that GitButler marked as conflicted.
     pub conflicted: usize,
     /// The newest of those commits, newest first. Decision record 0009 gives the limit.
