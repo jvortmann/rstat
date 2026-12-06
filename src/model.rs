@@ -3,6 +3,9 @@
 
 use serde::Serialize;
 
+mod target;
+pub use target::Target;
+
 /// The status of one repository.
 #[derive(Debug, Serialize)]
 pub struct Status {
@@ -12,6 +15,9 @@ pub struct Status {
     /// that has no such idea.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub workspace: Option<Workspace>,
+    /// The target branch of the workspace, and the commits that wait between it and the remote.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<Target>,
     /// The branch (or bookmark) that is checked out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,

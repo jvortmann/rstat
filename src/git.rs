@@ -1,6 +1,8 @@
 //! The git primitives. This is the only module that calls `gix`.
 //! It only reads, and it never writes the index.
 
+mod branches;
+
 use std::path::Path;
 
 use gix::prelude::ObjectIdExt;

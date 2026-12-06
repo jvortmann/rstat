@@ -35,6 +35,7 @@ pub(super) fn core(repo: &git::Repo, workspace: Workspace) -> Result<Option<Stat
         None => Some(repo.detached()?),
     };
     Ok(Some(Status {
+        target: None,
         vcs: Vcs::Git,
         workspace: Some(workspace),
         branch,

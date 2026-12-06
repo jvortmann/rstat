@@ -1,5 +1,7 @@
 //! The adapter for a GitButler workspace. It reads plain git and never runs `but`.
 
+mod target;
+
 use crate::detect::{Adapter, Folder};
 use crate::model::Workspace;
 use crate::{Error, Status};
@@ -36,6 +38,12 @@ impl Adapter for GitButler {
         let repo = folder
             .git()?
             .expect("detection calls status only after applies");
-        super::git::core(repo, Workspace::GitButler)
+        let Some(status) = super::git::core(repo, Workspace::GitButler)? else {
+            return Ok(None);
+        };
+        Ok(Some(Status {
+            target: target::read(repo, TARGET_KEY)?,
+            ..status
+        }))
     }
 }
