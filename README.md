@@ -86,6 +86,7 @@ Schema, version 1. A field that does not apply is absent, never null or zero.
   - `remote`: the remote branch, such as `origin/lane-a`. Absent when there is none.
   - `conflicted`: the commits of `count` that GitButler marked as conflicted.
   - `commits`: the 8 newest commits, newest first, each with `id`, `title` and `conflicted`.
+  - `pr`: the pull request of the lane, with `number`, `title`, `url`, `state` (`open`, `draft`, `closed` or `merged`) and `last_sync_at`. It comes from the PR cache of GitButler in `.git/gitbutler/but.sqlite`. rstat opens it read-only, so the data is as old as the last sync. `last_sync_at` is local time with no zone, as GitButler writes it. Absent when the lane has no pull request, or when rstat cannot read the cache. Decision record 0011 has the details.
 
 Outside a repository, and before the first commit: no output, exit 0. The records in `docs/decisions/` hold the details.
 
@@ -148,7 +149,7 @@ Then run `mise install`.
 
 ## Limits
 
-- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes. The prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
+- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes, with their pull requests. The prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
 

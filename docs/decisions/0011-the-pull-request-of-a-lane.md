@@ -63,7 +63,7 @@ GitButler keeps the PRs in a file:
   `repository_https_url`, else `repository_ssh_url`. It belongs to a lane
   only when a remote matches it. A remote matches when its fetch URL or push
   URL has the same owner and repository name. The match ignores case. It
-  does not compare the host.
+  does not compare the host. A fork row with no URL matches no remote.
 - **The crate is `rusqlite`** with the feature `bundled`, so `rstat` needs no
   system SQLite (plan decisions 34 and 35). The binary grows by about 1.8 MB.
 
@@ -80,8 +80,8 @@ GitButler keeps the PRs in a file:
   takes the highest number only.
 - GitButler lets a fork PR match when no remote URL names a forge repository.
   `rstat` needs a match.
-- A path of the repository with `?` or `#` breaks the URI. The read then fails
-  soft, and no lane gets `pr`.
+- A path of the repository with `?`, `#` or `%` breaks the URI. The read then
+  fails soft, and no lane gets `pr`.
 - The table `ci_checks` holds the CI state. `rstat` does not read it.
 
 ## Consequences
