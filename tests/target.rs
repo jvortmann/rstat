@@ -36,6 +36,95 @@ fn a_target_behind_its_upstream_reports_the_commits_to_pull() {
 }
 
 #[test]
+fn the_trunk_flow_reports_the_commits_to_fast_forward_to_push_and_to_pull() {
+    let repo = Repo::init("main").commit("README");
+    let elsewhere = commit_elsewhere(&repo, "HEAD");
+    track(&repo, "origin", "main", &elsewhere);
+    set_remote_head(&repo, "origin", "main");
+    let repo = repo
+        .commit("a.txt")
+        .commit("b.txt")
+        .lane("trunk", "c.txt")
+        .commit("d.txt")
+        .commit("e.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(
+        target_of(&repo),
+        json!({
+            "branch": "trunk",
+            "publish": {
+                "branch": "main",
+                "fast_forward": 3,
+                "upstream": {"ahead": 2, "behind": 1}
+            }
+        })
+    );
+}
+
+#[test]
+fn a_commit_on_the_publish_branch_alone_reports_the_commits_that_the_target_lacks() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    set_remote_head(&repo, "origin", "main");
+    repo.git(&["branch", "trunk"]);
+    let repo = repo
+        .commit("only-main.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(
+        target_of(&repo),
+        json!({
+            "branch": "trunk",
+            "publish": {
+                "branch": "main",
+                "fast_forward": 0,
+                "upstream": {"ahead": 1, "behind": 0},
+                "not_in_target": 1
+            }
+        })
+    );
+}
+
+#[test]
+fn the_publish_branch_is_the_default_branch_when_the_remote_has_no_head() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    repo.git(&["config", "init.defaultBranch", "main"]);
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(target_of(&repo)["publish"]["branch"], "main");
+}
+
+#[test]
+fn the_publish_branch_tracks_the_head_of_the_only_remote() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "upstream", "main", "HEAD");
+    set_remote_head(&repo, "upstream", "main");
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(target_of(&repo)["publish"]["branch"], "main");
+}
+
+#[test]
+fn the_publish_branch_tracks_the_head_of_the_push_remote_of_gitbutler() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "fork", "main", "HEAD");
+    set_remote_head(&repo, "fork", "main");
+    repo.git(&["remote", "add", "origin", "/nonexistent/origin.git"]);
+    repo.git(&["config", "gitbutler.project.pushRemote", "fork"]);
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(target_of(&repo)["publish"]["branch"], "main");
+}
+
+#[test]
 fn a_target_key_that_names_a_missing_branch_reports_no_target() {
     let repo = Repo::init("main").commit("README");
     track(&repo, "origin", "main", "HEAD");
@@ -43,6 +132,61 @@ fn a_target_key_that_names_a_missing_branch_reports_no_target() {
     let repo = repo.gitbutler_project("refs/heads/trunk");
 
     assert_eq!(target_of(&repo), serde_json::Value::Null);
+}
+
+#[test]
+fn a_target_with_an_upstream_that_was_never_fetched_reports_no_counts() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    set_remote_head(&repo, "origin", "main");
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+    repo.git(&["config", "branch.trunk.remote", "origin"]);
+    repo.git(&["config", "branch.trunk.merge", "refs/heads/trunk"]);
+
+    assert_eq!(target_of(&repo), json!({"branch": "trunk"}));
+}
+
+#[test]
+fn the_publish_branch_has_the_name_of_the_remote_branch_when_two_branches_track_it() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    set_remote_head(&repo, "origin", "main");
+    repo.git(&["branch", "--track", "feature", "origin/main"]);
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(target_of(&repo)["publish"]["branch"], "main");
+}
+
+#[test]
+fn the_head_of_the_remote_wins_over_the_default_branch() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    set_remote_head(&repo, "origin", "main");
+    repo.git(&["branch", "develop"]);
+    repo.git(&["config", "branch.develop.remote", "origin"]);
+    repo.git(&["config", "branch.develop.merge", "refs/heads/develop"]);
+    repo.git(&["update-ref", "refs/remotes/origin/develop", "HEAD"]);
+    repo.git(&["config", "init.defaultBranch", "develop"]);
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(target_of(&repo)["publish"]["branch"], "main");
+}
+
+#[test]
+fn a_default_branch_with_no_upstream_is_no_publish_branch() {
+    let repo = Repo::init("main").commit("README");
+    repo.git(&["config", "init.defaultBranch", "main"]);
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(target_of(&repo), json!({"branch": "trunk"}));
 }
 
 #[test]

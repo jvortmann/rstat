@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 mod target;
-pub use target::Target;
+pub use target::{Publish, Target};
 
 /// The status of one repository.
 #[derive(Debug, Serialize)]
