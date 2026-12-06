@@ -119,6 +119,110 @@ fn a_lane_lists_only_its_8_newest_commits_and_counts_them_all() {
     );
 }
 
+#[test]
+fn a_commit_with_the_conflict_trailer_and_a_conflict_entry_in_its_tree_is_conflicted() {
+    let repo = with_conflicted_commits();
+
+    assert_eq!(
+        commits_with(&stacks_of(repo.path()), &["title", "conflicted"]),
+        json!([[[
+            ["[conflict] lowercase trailer", true],
+            ["[conflict] trailer and a .conflict- entry", true],
+            ["a .conflict- entry only", false],
+            ["[conflict] trailer only", false],
+            ["[conflict] trailer and .auto-resolution", true],
+            ["plain", false],
+            ["a.txt", false]
+        ]]])
+    );
+}
+
+#[test]
+fn a_lane_counts_its_conflicted_commits_also_after_the_8_that_it_lists() {
+    let mut repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
+    commit_files(
+        &repo,
+        &[".auto-resolution/f.txt"],
+        &[],
+        &["[conflict] old", CONFLICT_TRAILER],
+    );
+    for number in 1..=8 {
+        repo = repo.commit(&format!("{number}.txt"));
+    }
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    assert_eq!(
+        lanes_with(&stacks_of(repo.path()), &["count", "conflicted"]),
+        json!([[[10, 1]]])
+    );
+}
+
+/// A workspace with the lane `lane-a`, whose commits have the marks of a conflicted
+/// commit of GitButler: the trailer `GitButler-Conflict`, and entries in the root tree.
+fn with_conflicted_commits() -> Repo {
+    let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
+    let trailer = CONFLICT_TRAILER;
+    let lowercase_trailer = CONFLICT_TRAILER.to_lowercase();
+    // The files to write, the folders to delete, and the message.
+    let commits: [(&[&str], &[&str], &[&str]); 6] = [
+        (&["f.txt"], &[], &["plain"]),
+        (
+            &[".auto-resolution/f.txt"],
+            &[],
+            &["[conflict] trailer and .auto-resolution", trailer],
+        ),
+        (
+            &["g.txt"],
+            &[".auto-resolution"],
+            &["[conflict] trailer only", trailer],
+        ),
+        (
+            &[".conflict-side-0/f.txt"],
+            &[],
+            &["a .conflict- entry only"],
+        ),
+        (
+            &["h.txt"],
+            &[],
+            &["[conflict] trailer and a .conflict- entry", trailer],
+        ),
+        (
+            &["i.txt"],
+            &[],
+            &["[conflict] lowercase trailer", &lowercase_trailer],
+        ),
+    ];
+    for (write, delete, message) in commits {
+        commit_files(&repo, write, delete, message);
+    }
+    repo.gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"])
+}
+
+/// The trailer that GitButler adds to the message of a conflicted commit.
+const CONFLICT_TRAILER: &str = "GitButler-Conflict: This is a GitButler-managed conflicted commit.";
+
+/// Writes the files `write`, deletes the folders `delete`, and commits all with the
+/// paragraphs of `message`.
+fn commit_files(repo: &Repo, write: &[&str], delete: &[&str], message: &[&str]) {
+    for file in write {
+        let path = repo.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "text\n").unwrap();
+    }
+    for folder in delete {
+        repo.git(&["rm", "-r", "--quiet", folder]);
+    }
+    repo.git(&["add", "--all"]);
+    let mut commit = vec!["commit", "--quiet"];
+    for paragraph in message {
+        commit.extend(["-m", paragraph]);
+    }
+    repo.git(&commit);
+}
+
 /// The workspace of the research, section 2: 4 lanes in 3 stacks, with the target `main`.
 /// `lane-d` sits on `lane-a`, so `git rev-list --count main..lane-d` gives 2.
 fn four_lanes_in_three_stacks() -> Repo {

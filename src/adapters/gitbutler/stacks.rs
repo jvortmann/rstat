@@ -4,11 +4,14 @@ use std::collections::HashSet;
 
 use super::{TARGET_KEY, WORKSPACE_BRANCHES};
 use crate::Error;
-use crate::git::{Branch, CommitId, Repo};
+use crate::git::{Branch, CommitFacts, CommitId, Repo};
 use crate::model::{Commit, Lane, Stack};
 
 /// The branches of GitButler that are no lane, such as `gitbutler/workspace`.
 const TECHNICAL_BRANCHES: &str = "gitbutler/";
+
+/// The trailer that GitButler adds to the message of a conflicted commit.
+const CONFLICT_TRAILER: &str = "GitButler-Conflict";
 
 /// The most commits that the JSON lists for one lane, as the sidebar of the app shows.
 /// The plan keeps this limit as an open question.
@@ -116,16 +119,37 @@ fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> R
     hidden.extend(lower);
     let commits = repo.commits_between(branch.tip, &hidden)?;
     let mut listed = Vec::new();
-    for commit in commits.iter().take(COMMITS_PER_LANE) {
+    let mut conflicted = 0;
+    for commit in &commits {
         let facts = repo.commit_facts(*commit)?;
-        listed.push(Commit {
-            id: repo.short_id(*commit)?,
-            title: facts.title,
-        });
+        let is_conflicted = is_conflicted(&facts);
+        conflicted += usize::from(is_conflicted);
+        if listed.len() < COMMITS_PER_LANE {
+            listed.push(Commit {
+                id: repo.short_id(*commit)?,
+                title: facts.title,
+                conflicted: is_conflicted,
+            });
+        }
     }
     Ok(Lane {
         name: branch.name.clone(),
         count: commits.len(),
+        conflicted,
         commits: listed,
     })
+}
+
+/// Says whether GitButler marked the commit as conflicted: the message has the trailer
+/// `GitButler-Conflict`, and the root tree has an entry `.auto-resolution` or `.conflict-*`.
+fn is_conflicted(facts: &CommitFacts) -> bool {
+    let trailer = facts
+        .trailer_keys
+        .iter()
+        .any(|key| key.eq_ignore_ascii_case(CONFLICT_TRAILER));
+    let entry = facts
+        .root_entries
+        .iter()
+        .any(|name| name == ".auto-resolution" || name.starts_with(".conflict-"));
+    trailer && entry
 }

@@ -139,6 +139,8 @@ pub struct Lane {
     pub name: String,
     /// The commits of the lane that the target and the lanes below it do not have.
     pub count: usize,
+    /// The commits of `count` that GitButler marked as conflicted.
+    pub conflicted: usize,
     /// The newest of those commits, newest first. Decision record 0009 gives the limit.
     pub commits: Vec<Commit>,
 }
@@ -150,4 +152,6 @@ pub struct Commit {
     pub id: String,
     /// The first line of the message.
     pub title: String,
+    /// GitButler could not rebase the commit cleanly, and keeps both sides in it.
+    pub conflicted: bool,
 }

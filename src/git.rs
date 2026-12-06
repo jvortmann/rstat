@@ -12,7 +12,7 @@ use gix::status::{Item, index_worktree};
 
 use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
 
-pub use history::{Branch, CommitId};
+pub use history::{Branch, CommitFacts, CommitId};
 
 /// An error that stops a read of the repository.
 #[derive(Debug, thiserror::Error)]

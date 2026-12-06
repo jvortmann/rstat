@@ -19,14 +19,33 @@ pub struct Branch {
 pub struct CommitFacts {
     /// The first line of the message.
     pub title: String,
+    /// The keys of the trailers of the message, such as `Signed-off-by`.
+    pub trailer_keys: Vec<String>,
+    /// The names of the entries in the root tree.
+    pub root_entries: Vec<String>,
 }
 
 impl Repo {
     /// The facts of `commit`.
     pub fn commit_facts(&self, commit: CommitId) -> Result<CommitFacts, Error> {
         let commit = self.repo.find_commit(commit.0)?;
+        let message = commit.message()?;
+        let trailer_keys = message
+            .body()
+            .map(|body| {
+                body.trailers()
+                    .map(|trailer| trailer.token.to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut root_entries = Vec::new();
+        for entry in commit.tree()?.iter() {
+            root_entries.push(entry?.filename().to_string());
+        }
         Ok(CommitFacts {
-            title: commit.message()?.summary().to_string(),
+            title: message.summary().to_string(),
+            trailer_keys,
+            root_entries,
         })
     }
 
