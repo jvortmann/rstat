@@ -172,6 +172,7 @@ fn the_prompt_line_counts_the_lanes_with_an_open_or_a_draft_pull_request() {
         .success()
         .stdout(concat!(
             "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b[34m⧓\x1b(B\x1b[m ",
             "\x1b(B\x1b[m\x1b[1mmain\x1b(B\x1b[m",
             "\x1b(B\x1b[m]\x1b(B\x1b[m",
             "\x1b(B\x1b[m[\x1b(B\x1b[m",
@@ -192,7 +193,7 @@ fn the_prompt_line_without_color_counts_the_pull_requests_with_no_color_code() {
         .arg("--no-color")
         .assert()
         .success()
-        .stdout("[main][⧉2 ⑂2 #1 ↑2]\n");
+        .stdout("[⧓ main][⧉2 ⑂2 #1 ↑2]\n");
 }
 
 #[test]

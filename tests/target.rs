@@ -208,7 +208,7 @@ fn the_prompt_line_shows_the_commits_of_the_target_to_push_and_to_pull() {
         .commit("b.txt")
         .gitbutler_project("refs/heads/main");
 
-    assert_eq!(prompt_of(&repo), "[main ↑2 ↓1][⧉0]\n");
+    assert_eq!(prompt_of(&repo), "[⧓ main ↑2 ↓1][⧉0]\n");
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn the_prompt_line_of_the_trunk_flow_shows_the_commits_to_fast_forward_to_push_a
         .commit("e.txt")
         .gitbutler_project("refs/heads/trunk");
 
-    assert_eq!(prompt_of(&repo), "[trunk →main 3 ↑2 ↓1][⧉0]\n");
+    assert_eq!(prompt_of(&repo), "[⧓ trunk →main 3 ↑2 ↓1][⧉0]\n");
 }
 
 #[test]
@@ -239,7 +239,7 @@ fn the_prompt_line_of_the_trunk_flow_shows_the_commits_that_the_target_lacks() {
         .gitbutler_project("refs/heads/trunk");
     repo.git(&["switch", "--quiet", "trunk"]);
 
-    assert_eq!(prompt_of(&repo), "[trunk →main ↑1 !1][⧉0]\n");
+    assert_eq!(prompt_of(&repo), "[⧓ trunk →main ↑1 !1][⧉0]\n");
 }
 
 #[test]
@@ -263,6 +263,7 @@ fn the_prompt_line_of_a_workspace_paints_each_count_with_the_colors_of_the_style
         .success()
         .stdout(concat!(
             "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b[34m⧓\x1b(B\x1b[m ",
             "\x1b(B\x1b[m\x1b[1mtrunk\x1b(B\x1b[m ",
             "\x1b[36m→main 1\x1b(B\x1b[m ",
             "\x1b[36m↑1\x1b(B\x1b[m ",

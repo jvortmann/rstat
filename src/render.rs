@@ -90,7 +90,10 @@ fn workspace(status: &Status, painter: &Painter) -> String {
 /// The target branch, and the commits that wait between it and the remote.
 fn target_group(target: &Target, painter: &Painter) -> String {
     let style = painter.style;
-    let mut parts = vec![painter.paint(&style.branch, &target.branch)];
+    let mut parts = vec![
+        painter.paint(&style.gitbutler, &style.symbols.gitbutler),
+        painter.paint(&style.branch, &target.branch),
+    ];
     parts.extend(upstream_counts(&target.upstream, painter));
     if let Some(publish) = &target.publish {
         // The name of the publish branch shows also when nothing waits.

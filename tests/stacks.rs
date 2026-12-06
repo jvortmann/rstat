@@ -217,7 +217,7 @@ fn the_prompt_line_of_a_workspace_counts_its_stacks_lanes_and_commits_to_push() 
         .arg("--no-color")
         .assert()
         .success()
-        .stdout("[main][⧉3 ⑂4 ↑6]\n");
+        .stdout("[⧓ main][⧉3 ⑂4 ↑6]\n");
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn the_prompt_line_of_a_workspace_shows_the_change_flags_and_not_the_upstream_of
         .arg("--no-color")
         .assert()
         .success()
-        .stdout("[main][⧉1 ⑂1 ↑1][•]\n");
+        .stdout("[⧓ main][⧉1 ⑂1 ↑1][•]\n");
 }
 
 #[test]
@@ -256,7 +256,23 @@ fn the_prompt_line_of_a_workspace_with_a_detached_head_shows_the_head_first() {
         .arg("--no-color")
         .assert()
         .success()
-        .stdout("[no branch, rebasing lane-a][main][⧉0][Ϟ]\n");
+        .stdout("[no branch, rebasing lane-a][⧓ main][⧉0][Ϟ]\n");
+}
+
+#[test]
+fn the_prompt_line_of_a_workspace_with_no_target_group_shows_no_gitbutler_mark() {
+    let repo = Repo::init("main").commit("README");
+    repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+    let repo = repo
+        .lane("lane-a", "a.txt")
+        .gitbutler_project("refs/remotes/origin/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[⧉1 ⑂1 ↑1]\n");
 }
 
 /// A workspace with the lane `lane-a`, whose commits have the marks of a conflicted
