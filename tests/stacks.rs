@@ -209,6 +209,51 @@ fn a_lane_with_no_upstream_compares_with_the_remote_branch_of_its_name_on_the_fi
     );
 }
 
+#[test]
+fn the_prompt_line_of_a_workspace_counts_its_stacks_lanes_and_commits_to_push() {
+    let repo = four_lanes_in_three_stacks();
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[main][⧉3 ⑂4 ↑6]\n");
+}
+
+#[test]
+fn the_prompt_line_of_a_workspace_with_no_lane_shows_zero_stacks_and_no_other_zero() {
+    let repo = Repo::init("main")
+        .commit("README")
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["main"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[main][⧉0]\n");
+}
+
+#[test]
+fn the_prompt_line_of_a_workspace_shows_the_change_flags_and_not_the_upstream_of_head() {
+    let repo = Repo::init("main")
+        .commit("README")
+        .lane("lane-a", "a1.txt")
+        .commit("a2.txt");
+    repo.git(&["remote", "add", "origin", "/nonexistent"]);
+    repo.git(&["update-ref", "refs/remotes/origin/lane-a", "lane-a~1"]);
+    repo.git(&["config", "branch.lane-a.remote", "origin"]);
+    repo.git(&["config", "branch.lane-a.merge", "refs/heads/lane-a"]);
+    let repo = repo.gitbutler_project("refs/heads/main");
+    repo.write("new.txt", "new\n");
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[main][⧉1 ⑂1 ↑1][•]\n");
+}
+
 /// A workspace with the lane `lane-a`, whose commits have the marks of a conflicted
 /// commit of GitButler: the trailer `GitButler-Conflict`, and entries in the root tree.
 fn with_conflicted_commits() -> Repo {

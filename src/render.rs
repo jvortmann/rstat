@@ -19,11 +19,16 @@ pub fn json(status: &Status) -> serde_json::Result<String> {
 }
 
 /// The short form for a shell prompt: the branch in brackets, then the marks in brackets.
-/// It takes the paints and the text from `style`, and the markers of the codes from
-/// `shell`. For a branch or a detached HEAD, the default style and the zsh adapter give
-/// the text and codes of `git_prompt_string`. Record 0004 names the cases that differ.
+/// A status with the part `target` or the part `stacks` gives the workspace line of
+/// decision record 0012 instead. The line takes the paints and the text from `style`, and
+/// the markers of the codes from `shell`. For a branch or a detached HEAD, the default
+/// style and the zsh adapter give the text and codes of `git_prompt_string`. Record 0004
+/// names the cases that differ.
 pub fn prompt(status: &Status, style: &Style, shell: &dyn Shell) -> String {
     let painter = Painter { style, shell };
+    if status.target.is_some() || status.stacks.is_some() {
+        return workspace(status, &painter);
+    }
     let branch = match &status.detached {
         Some(detached) => {
             painter.paint(&style.detached, &detached_text(detached, &status.operation))
@@ -53,6 +58,39 @@ pub fn prompt(status: &Status, style: &Style, shell: &dyn Shell) -> String {
         line += &painter.bracket(&marks);
     }
     line
+}
+
+/// The short form for a workspace. It writes up to four groups. These are the head group,
+/// the target group, the workspace group and the marks group. The head group shows only
+/// for a detached HEAD. Decision record 0012 gives the layout.
+fn workspace(status: &Status, painter: &Painter) -> String {
+    let style = painter.style;
+    let mut line = String::new();
+    if let Some(target) = &status.target {
+        line += &painter.bracket(&painter.paint(&style.branch, &target.branch));
+    }
+    if let Some(stacks) = &status.stacks {
+        let lanes = stacks.iter().flat_map(|stack| &stack.lanes);
+        let unpushed: usize = lanes.clone().map(|lane| lane.unpushed).sum();
+        // The stack count shows also as zero, so the group is never empty.
+        let parts: Vec<String> = [format!("{}{}", style.symbols.stacks, stacks.len())]
+            .into_iter()
+            .chain(count(&style.symbols.lanes, lanes.count()))
+            .chain(count(&style.symbols.unpushed, unpushed))
+            .collect();
+        line += &painter.bracket(&parts.join(&style.separator));
+    }
+    // The workspace group counts the commits to push, so the upstream of HEAD does not show.
+    let flags = flags(&status.changes, painter);
+    if !flags.is_empty() {
+        line += &painter.bracket(&flags);
+    }
+    line
+}
+
+/// The symbol and the count, or `None` when the count is zero.
+fn count(symbol: &str, count: usize) -> Option<String> {
+    (count > 0).then(|| format!("{symbol}{count}"))
 }
 
 /// The marks of the kinds of change, each with its paint.

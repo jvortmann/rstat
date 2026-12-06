@@ -22,10 +22,12 @@ pub struct Style {
     pub changed: Paint,
     pub staged: Paint,
     pub symbols: Symbols,
-    /// The text before the branch, and before the marks.
+    /// The text before each group.
     pub open: String,
-    /// The text after the branch, and after the marks.
+    /// The text after each group.
     pub close: String,
+    /// The text between two parts of a group of a workspace line, such as two counts.
+    pub separator: String,
 }
 
 /// The symbol of each mark. The counts of commits follow the symbols `ahead` and `behind`.
@@ -38,6 +40,12 @@ pub struct Symbols {
     pub untracked: String,
     pub changed: String,
     pub staged: String,
+    /// The stacks of a workspace.
+    pub stacks: String,
+    /// The lanes of a workspace.
+    pub lanes: String,
+    /// The commits of the lanes that their remote branches do not have.
+    pub unpushed: String,
 }
 
 impl Default for Style {
@@ -62,9 +70,13 @@ impl Default for Style {
                 untracked: "•".into(),
                 changed: "•".into(),
                 staged: "•".into(),
+                stacks: "⧉".into(),
+                lanes: "⑂".into(),
+                unpushed: "↑".into(),
             },
             open: "[".into(),
             close: "]".into(),
+            separator: " ".into(),
         }
     }
 }
