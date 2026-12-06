@@ -72,20 +72,40 @@ Schema, version 1. A field that does not apply is absent, never null or zero.
 
 - `version`: `1`. New fields do not change it.
 - `vcs`: the kind of repository, `"git"`.
-- `workspace`: `"plain"` for a plain git repository, `"gitbutler"` for a GitButler project. A repository is a GitButler project when the config key `gitbutler.project.targetRef` exists, wherever HEAD is. With no key, it is one when HEAD is on `gitbutler/workspace` or `gitbutler/integration`.
+- `workspace`: `"plain"` for a plain git repository, `"gitbutler"` for a GitButler project. "How detection works" says which adapter gives which value.
 - `branch`: the checked-out branch. Absent with a detached HEAD.
 - `detached`: `{"at": name}` when HEAD is at the commit of the last checkout. `{"from": name}` when it moved on. The name is a tag, a remote branch, a `refs/heads/<branch>` or a short commit id, as `git status` prints it. One exception: the HEAD reflog can have no checkout entry. Then rstat gives `at` and the short id, where git shows "no branch".
 - `upstream`: `{"ahead": n, "behind": n}`. Present only when the branch has an upstream and its remote-tracking ref exists. The numbers are as of the last fetch.
 - `operation`: present only during an operation that stopped. `kind` is `rebase`, `bisect`, `am`, `merge`, `cherry-pick` or `revert`. A rebase or a bisect that started on a branch adds `branch`. A bisect from a detached HEAD adds `commit`, a short id. Only one operation shows, the first of that list.
 - `changes`: always present, with five booleans: `conflict` (both sides changed a file), `deleted` (unstaged delete), `untracked`, `changed` (unstaged change), `staged`.
+- `notes`: a list of sentences for a person, such as why rstat did not use the adapter that `rstat.vcs` names. Absent when there is no note. The prompt line does not show them.
 
 Outside a repository, and before the first commit: no output, exit 0. The records in `docs/decisions/` hold the details.
 
 ## How detection works
 
-rstat walks up from the current folder. In each folder it asks the adapters, most specific first. The first adapter that applies wins. There are two adapters: GitButler first, then git.
+rstat walks up from the current folder. In each folder it asks the adapters, most specific first. The first adapter that applies wins, unless `rstat.vcs` names an adapter (see below). There are two adapters: GitButler first, then git.
 
-The GitButler adapter applies when the config key `gitbutler.project.targetRef` exists, wherever HEAD is. With no key, it applies when HEAD is on `gitbutler/workspace` or `gitbutler/integration`. It reads only that key and the name of HEAD. It never runs `but`.
+The GitButler adapter applies when `.git/config` of the repository has the key `gitbutler.project.targetRef`, wherever HEAD is. `but` writes the key there. The key in the global or system config has no effect. With no key, the adapter applies when HEAD is on `gitbutler/workspace` or `gitbutler/integration`. It reads only that key and the name of HEAD. It never runs `but`.
+
+The git config key `rstat.vcs` overrides the detection:
+
+- `auto`: detection picks the adapter. This is the default, also when the key is absent.
+- `git`: rstat uses the git adapter, so a GitButler project gives `workspace: "plain"`.
+- `gitbutler`: rstat uses the GitButler adapter. Where it does not apply, rstat uses `auto` and adds a note to `notes`.
+
+An unknown value works as `auto`, and rstat adds a note. The value in the repository wins over the global value, as in git:
+
+```sh
+git config --global rstat.vcs git   # every repository
+git config rstat.vcs auto           # this repository
+```
+
+To try a value once, set it in the environment. rstat reads `GIT_CONFIG_COUNT`, but not `GIT_CONFIG_PARAMETERS`, so `git -c` has no effect on it:
+
+```sh
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=rstat.vcs GIT_CONFIG_VALUE_0=git rstat status
+```
 
 An adapter fills a neutral status model. Renderers (the prompt line and JSON) pick the layout. A shell adapter adds the zero-width markers.
 
