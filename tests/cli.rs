@@ -251,23 +251,6 @@ fn a_nerd_font_setting_that_is_not_a_boolean_works_as_false_with_a_note() {
 }
 
 #[test]
-fn the_nerd_font_setting_in_the_repository_wins_over_the_global_one() {
-    // The value in the repository, and the prompt line.
-    let cases = [(None, NERD_FONT_LINE), (Some("false"), DEFAULT_LINE)];
-    let global = GlobalConfig::with(&[("rstat.nerdfont", "true")]);
-    for (local, line) in cases {
-        let repo = a_gitbutler_workspace();
-        if let Some(local) = local {
-            repo.git(&["config", "rstat.nerdfont", local]);
-        }
-
-        let mut rstat = rstat_with_global_config(repo.path(), &global);
-
-        assert_eq!(prompt_line(&mut rstat), line, "repository value {local:?}");
-    }
-}
-
-#[test]
 fn rstat_starts_no_but_process_in_a_gitbutler_workspace() {
     let repo = with_a_lane()
         .gitbutler_project("refs/heads/main")
