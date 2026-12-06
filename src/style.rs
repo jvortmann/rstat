@@ -40,6 +40,11 @@ pub struct Symbols {
     pub untracked: String,
     pub changed: String,
     pub staged: String,
+    /// Comes before the publish branch of the trunk flow. The commits that wait for the
+    /// fast-forward of that branch follow it.
+    pub fast_forward: String,
+    /// The commits of the publish branch that the target does not have.
+    pub not_in_target: String,
     /// The stacks of a workspace.
     pub stacks: String,
     /// The lanes of a workspace.
@@ -70,6 +75,8 @@ impl Default for Style {
                 untracked: "•".into(),
                 changed: "•".into(),
                 staged: "•".into(),
+                fast_forward: "→".into(),
+                not_in_target: "!".into(),
                 stacks: "⧉".into(),
                 lanes: "⑂".into(),
                 unpushed: "↑".into(),

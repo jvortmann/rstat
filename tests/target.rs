@@ -198,6 +198,66 @@ fn a_target_with_no_upstream_and_no_publish_branch_reports_no_counts() {
     assert_eq!(target_of(&repo), json!({"branch": "trunk"}));
 }
 
+#[test]
+fn the_prompt_line_shows_the_commits_of_the_target_to_push_and_to_pull() {
+    let repo = Repo::init("main").commit("README");
+    let elsewhere = commit_elsewhere(&repo, "HEAD");
+    track(&repo, "origin", "main", &elsewhere);
+    let repo = repo
+        .commit("a.txt")
+        .commit("b.txt")
+        .gitbutler_project("refs/heads/main");
+
+    assert_eq!(prompt_of(&repo), "[main ↑2 ↓1][⧉0]\n");
+}
+
+#[test]
+fn the_prompt_line_of_the_trunk_flow_shows_the_commits_to_fast_forward_to_push_and_to_pull() {
+    let repo = Repo::init("main").commit("README");
+    let elsewhere = commit_elsewhere(&repo, "HEAD");
+    track(&repo, "origin", "main", &elsewhere);
+    set_remote_head(&repo, "origin", "main");
+    let repo = repo
+        .commit("a.txt")
+        .commit("b.txt")
+        .lane("trunk", "c.txt")
+        .commit("d.txt")
+        .commit("e.txt")
+        .gitbutler_project("refs/heads/trunk");
+
+    assert_eq!(prompt_of(&repo), "[trunk →main 3 ↑2 ↓1][⧉0]\n");
+}
+
+#[test]
+fn the_prompt_line_of_the_trunk_flow_names_the_publish_branch_also_when_nothing_waits() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    set_remote_head(&repo, "origin", "main");
+    let repo = repo
+        .lane("trunk", "a.txt")
+        .gitbutler_project("refs/heads/trunk");
+    repo.git(&["switch", "--quiet", "main"]);
+    repo.git(&["merge", "--quiet", "--ff-only", "trunk"]);
+    repo.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+    repo.git(&["switch", "--quiet", "trunk"]);
+
+    assert_eq!(prompt_of(&repo), "[trunk →main][⧉0]\n");
+}
+
+#[test]
+fn the_prompt_line_of_the_trunk_flow_shows_the_commits_that_the_target_lacks() {
+    let repo = Repo::init("main").commit("README");
+    track(&repo, "origin", "main", "HEAD");
+    set_remote_head(&repo, "origin", "main");
+    repo.git(&["branch", "trunk"]);
+    let repo = repo
+        .commit("only-main.txt")
+        .gitbutler_project("refs/heads/trunk");
+    repo.git(&["switch", "--quiet", "trunk"]);
+
+    assert_eq!(prompt_of(&repo), "[trunk →main ↑1 !1][⧉0]\n");
+}
+
 /// Adds the remote `remote` with no repository behind it, and gives `branch` the upstream
 /// `<remote>/<branch>` at the commit `at`. `rstat` never contacts a remote, so the
 /// remote-tracking ref is enough.
@@ -227,6 +287,12 @@ fn set_remote_head(repo: &Repo, remote: &str, branch: &str) {
 fn commit_elsewhere(repo: &Repo, parent: &str) -> String {
     let tree = format!("{parent}^{{tree}}");
     repo.git_output(&["commit-tree", &tree, "-p", parent, "-m", "Elsewhere"])
+}
+
+/// The prompt line of `rstat` without color codes.
+fn prompt_of(repo: &Repo) -> String {
+    let output = rstat_in(repo.path()).arg("--no-color").assert().success();
+    String::from_utf8(output.get_output().stdout.clone()).unwrap()
 }
 
 /// The field `target` of the JSON of `rstat status`.

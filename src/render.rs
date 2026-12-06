@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::Status;
-use crate::model::{Changes, Detached, Operation, OperationKind, Start};
+use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
 use crate::shell::Shell;
 use crate::style::{Code, Style};
 
@@ -72,7 +72,21 @@ fn workspace(status: &Status, painter: &Painter) -> String {
         line += &painter.bracket(&painter.paint(&style.detached, &head));
     }
     if let Some(target) = &status.target {
-        line += &painter.bracket(&painter.paint(&style.branch, &target.branch));
+        let mut parts = vec![painter.paint(&style.branch, &target.branch)];
+        parts.extend(upstream_counts(&target.upstream, style));
+        if let Some(publish) = &target.publish {
+            // The name of the publish branch shows also when nothing waits.
+            let mut fast_forward = format!("{}{}", style.symbols.fast_forward, publish.branch);
+            if publish.fast_forward > 0 {
+                fast_forward += &format!("{}{}", style.separator, publish.fast_forward);
+            }
+            parts.push(fast_forward);
+            parts.extend(upstream_counts(&publish.upstream, style));
+            if let Some(not_in_target) = publish.not_in_target {
+                parts.extend(count(&style.symbols.not_in_target, not_in_target));
+            }
+        }
+        line += &painter.bracket(&parts.join(&style.separator));
     }
     if let Some(stacks) = &status.stacks {
         let lanes = stacks.iter().flat_map(|stack| &stack.lanes);
@@ -91,6 +105,20 @@ fn workspace(status: &Status, painter: &Painter) -> String {
         line += &painter.bracket(&flags);
     }
     line
+}
+
+/// The commits to push and the commits to pull of a branch, each when it is not zero.
+fn upstream_counts(upstream: &Option<Upstream>, style: &Style) -> Vec<String> {
+    let Some(upstream) = upstream else {
+        return Vec::new();
+    };
+    [
+        count(&style.symbols.ahead, upstream.ahead),
+        count(&style.symbols.behind, upstream.behind),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The symbol and the count, or `None` when the count is zero.
