@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::Status;
-use crate::model::{Detached, Operation, OperationKind, Start};
+use crate::model::{Changes, Detached, Operation, OperationKind, Start};
 use crate::shell::Shell;
 use crate::style::{Code, Style};
 
@@ -46,7 +46,18 @@ pub fn prompt(status: &Status, style: &Style, shell: &dyn Shell) -> String {
             );
         }
     }
-    let changes = &status.changes;
+    marks += &flags(&status.changes, &painter);
+
+    let mut line = painter.bracket(&branch);
+    if !marks.is_empty() {
+        line += &painter.bracket(&marks);
+    }
+    line
+}
+
+/// The marks of the kinds of change, each with its paint.
+fn flags(changes: &Changes, painter: &Painter) -> String {
+    let style = painter.style;
     let flags = [
         (changes.conflict, &style.conflict, &style.symbols.conflict),
         (changes.deleted, &style.deleted, &style.symbols.deleted),
@@ -58,17 +69,13 @@ pub fn prompt(status: &Status, style: &Style, shell: &dyn Shell) -> String {
         (changes.changed, &style.changed, &style.symbols.changed),
         (changes.staged, &style.staged, &style.symbols.staged),
     ];
+    let mut marks = String::new();
     for (set, paint, mark) in flags {
         if set {
             marks += &painter.paint(paint, mark);
         }
     }
-
-    let mut line = painter.bracket(&branch);
-    if !marks.is_empty() {
-        line += &painter.bracket(&marks);
-    }
-    line
+    marks
 }
 
 /// The text of `git branch` for a detached HEAD. A rebase or a bisect replaces the
