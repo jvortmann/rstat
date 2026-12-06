@@ -29,10 +29,24 @@ pub fn add(repo: &Repo, stacks: &mut [Stack]) {
         return;
     };
     for lane in stacks.iter_mut().flat_map(|stack| stack.lanes.iter_mut()) {
+        let key = remote_branch_name(repo, &lane.name);
         lane.pr = rows
             .iter()
-            .find(|row| row.source_branch == lane.name)
+            .filter(|row| row.source_branch == key)
+            .max_by_key(|row| row.pr.number)
             .map(|row| row.pr.clone());
+    }
+}
+
+/// The name that the PR cache gives the branch of the lane `lane`: the short name of
+/// `branch.<lane>.merge`, else the name of the lane.
+fn remote_branch_name(repo: &Repo, lane: &str) -> String {
+    match repo.config_value(&format!("branch.{lane}.merge")) {
+        Some(merge) => merge
+            .strip_prefix("refs/heads/")
+            .unwrap_or(&merge)
+            .to_string(),
+        None => lane.to_string(),
     }
 }
 

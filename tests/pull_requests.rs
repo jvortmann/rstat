@@ -60,6 +60,53 @@ fn a_pull_request_is_merged_else_closed_else_draft_else_open() {
 }
 
 #[test]
+fn a_lane_gets_the_pull_request_of_the_remote_branch_that_it_merges_else_of_its_name() {
+    let repo = two_lanes();
+    repo.git(&["config", "branch.lane-a.remote", "origin"]);
+    repo.git(&["config", "branch.lane-a.merge", "refs/heads/pushed-a"]);
+    cache(
+        &repo,
+        0,
+        &[
+            Row::open(31, "pushed-a"),
+            Row::open(32, "lane-a"),
+            Row::open(33, "lane-b"),
+        ],
+    );
+
+    assert_eq!(
+        each_lane(&stacks_of(&repo), |lane| json!([
+            lane["name"],
+            lane["pr"]["number"]
+        ])),
+        json!([[["lane-a", 31]], [["lane-b", 33]]])
+    );
+}
+
+#[test]
+fn of_two_pull_requests_of_one_branch_the_one_with_the_higher_number_wins() {
+    let repo = two_lanes();
+    cache(
+        &repo,
+        0,
+        &[
+            Row::open(41, "lane-a"),
+            Row::open(40, "lane-a").closed(),
+            Row::open(42, "lane-b").closed(),
+            Row::open(43, "lane-b"),
+        ],
+    );
+
+    assert_eq!(
+        each_lane(&stacks_of(&repo), |lane| json!([
+            lane["name"],
+            lane["pr"]["number"]
+        ])),
+        json!([[["lane-a", 41]], [["lane-b", 43]]])
+    );
+}
+
+#[test]
 fn a_cache_that_older_versions_of_gitbutler_must_not_open_gives_no_pull_request() {
     let repo = two_lanes();
     cache(&repo, 1, &[Row::open(31, "lane-a")]);
