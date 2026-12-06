@@ -49,10 +49,13 @@ impl Repo {
     }
 
     /// The value of the config key `key` in a boolean form of git, such as `true`, `no` or
-    /// `1`, or `None` when it is not set or is not a boolean. The precedence is the one of
-    /// `config_value`.
-    pub fn config_boolean(&self, key: &str) -> Option<bool> {
-        self.repo.config_snapshot().boolean(key)
+    /// `1`, or `None` when it is not set. A value that is not a boolean gives `Err` with that
+    /// value. The precedence is the one of `config_value`.
+    pub fn config_boolean(&self, key: &str) -> Option<Result<bool, String>> {
+        match self.repo.config_snapshot().try_boolean(key) {
+            Ok(value) => value.map(Ok),
+            Err(_) => Some(Err(self.config_value(key).unwrap_or_default())),
+        }
     }
 
     /// The value of the config key `key`, such as `core.bare`, in the config file of the

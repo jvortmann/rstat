@@ -236,6 +236,21 @@ fn the_nerd_font_setting_takes_the_boolean_forms_of_git() {
 }
 
 #[test]
+fn a_nerd_font_setting_that_is_not_a_boolean_works_as_false_with_a_note() {
+    let note = "rstat.nerdfont has the value \"maybe\", which is not a boolean. rstat uses false.";
+    let repo = a_gitbutler_workspace();
+    repo.git(&["config", "rstat.nerdfont", "maybe"]);
+
+    assert_eq!(
+        (
+            prompt_line(&mut rstat_in(repo.path())),
+            &status_json(repo.path())["notes"]
+        ),
+        (DEFAULT_LINE.to_string(), &json!([note]))
+    );
+}
+
+#[test]
 fn the_nerd_font_setting_in_the_repository_wins_over_the_global_one() {
     // The value in the repository, and the prompt line.
     let cases = [(None, NERD_FONT_LINE), (Some("false"), DEFAULT_LINE)];

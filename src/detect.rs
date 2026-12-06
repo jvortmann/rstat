@@ -52,13 +52,24 @@ impl<'a> Folder<'a> {
         Ok(self.git()?.and_then(|repo| repo.config_value(VCS_SETTING)))
     }
 
-    /// The value of the git config key `rstat.nerdfont` of the repository in this folder.
-    /// It is `false` when the key is not set or is not a boolean.
-    pub fn nerd_font_setting(&self) -> Result<bool, Error> {
-        Ok(self
+    /// The value of the git config key `rstat.nerdfont` of the repository in this folder,
+    /// and a note when the value is not a boolean. The value is `false` when the key is not
+    /// set or is not a boolean.
+    pub fn nerd_font_setting(&self) -> Result<(bool, Option<String>), Error> {
+        let value = self
             .git()?
-            .and_then(|repo| repo.config_boolean(NERD_FONT_SETTING))
-            .unwrap_or(false))
+            .and_then(|repo| repo.config_boolean(NERD_FONT_SETTING));
+        Ok(match value {
+            None => (false, None),
+            Some(Ok(nerd_font)) => (nerd_font, None),
+            Some(Err(value)) => (
+                false,
+                Some(format!(
+                    "{NERD_FONT_SETTING} has the value \"{value}\", which is not a boolean. \
+                     rstat uses false."
+                )),
+            ),
+        })
     }
 
     /// The git repository whose top folder is this folder, or `None`.
@@ -75,16 +86,21 @@ impl<'a> Folder<'a> {
 /// `rstat.vcs` names, when that adapter applies. Otherwise it asks the adapters in
 /// their order, the most specific first, and uses the first that applies. Then the
 /// status gets a note when the setting has an unknown value, or when the named adapter
-/// did not apply. The status also gets the setting `rstat.nerdfont` of that folder.
+/// did not apply. The status also gets the setting `rstat.nerdfont` of that folder, with
+/// a note when its value is not a boolean.
 pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>, Error> {
     for path in start.ancestors() {
         let folder = Folder::new(path);
         let setting = folder.vcs_setting()?;
-        let nerd_font = folder.nerd_font_setting()?;
-        let with_settings = |status: Status, notes: Vec<String>| Status {
-            notes,
-            nerd_font,
-            ..status
+        let (nerd_font, nerd_font_note) = folder.nerd_font_setting()?;
+        // The notes of `rstat.vcs` come first.
+        let with_settings = |status: Status, mut notes: Vec<String>| {
+            notes.extend(nerd_font_note.clone());
+            Status {
+                notes,
+                nerd_font,
+                ..status
+            }
         };
         let mut notes = Vec::new();
         let forced = match setting.as_deref() {
