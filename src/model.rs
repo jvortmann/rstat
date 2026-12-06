@@ -8,6 +8,10 @@ use serde::Serialize;
 pub struct Status {
     /// The kind of repository.
     pub vcs: Vcs,
+    /// The kind of workspace on top of the repository. Absent for a kind of repository
+    /// that has no such idea.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<Workspace>,
     /// The branch (or bookmark) that is checked out.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
@@ -95,4 +99,12 @@ pub struct Changes {
 #[serde(rename_all = "lowercase")]
 pub enum Vcs {
     Git,
+}
+
+/// The kind of workspace on top of a git repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Workspace {
+    /// A git repository with no workspace tool.
+    Plain,
 }

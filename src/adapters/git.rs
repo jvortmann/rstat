@@ -1,6 +1,7 @@
 //! The adapter for a plain git repository.
 
 use crate::detect::{Adapter, Folder};
+use crate::model::Workspace;
 use crate::{Error, Status, Vcs};
 
 pub struct Git;
@@ -24,6 +25,7 @@ impl Adapter for Git {
         };
         Ok(Some(Status {
             vcs: Vcs::Git,
+            workspace: Some(Workspace::Plain),
             branch,
             detached,
             operation: repo.operation()?,

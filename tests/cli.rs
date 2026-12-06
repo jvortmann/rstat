@@ -26,6 +26,7 @@ fn a_clean_repository_reports_its_kind_its_branch_and_no_change() {
         json!({
             "version": 1,
             "vcs": "git",
+            "workspace": "plain",
             "branch": "main",
             "changes": {
                 "conflict": false,
@@ -36,6 +37,13 @@ fn a_clean_repository_reports_its_kind_its_branch_and_no_change() {
             }
         })
     );
+}
+
+#[test]
+fn a_plain_repository_reports_the_plain_workspace() {
+    let repo = Repo::init("main").commit("README");
+
+    assert_eq!(status_json(repo.path())["workspace"], "plain");
 }
 
 #[test]
