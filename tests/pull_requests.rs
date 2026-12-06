@@ -153,6 +153,49 @@ fn a_pull_request_from_a_fork_needs_a_remote_with_the_owner_and_the_name_of_the_
 }
 
 #[test]
+fn the_prompt_line_counts_the_lanes_with_an_open_or_a_draft_pull_request() {
+    let repo = lanes(&["lane-a", "lane-b", "lane-c", "lane-d"]);
+    cache(
+        &repo,
+        0,
+        &[
+            Row::open(1, "lane-a"),
+            Row::open(2, "lane-b").draft(),
+            Row::open(3, "lane-c").merged(),
+            Row::open(4, "lane-d").closed(),
+        ],
+    );
+
+    rstat_in(repo.path())
+        .args(["--shell", "ansi"])
+        .assert()
+        .success()
+        .stdout(concat!(
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b(B\x1b[m\x1b[1mmain\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m",
+            "\x1b(B\x1b[m[\x1b(B\x1b[m",
+            "\x1b[34m⧉4\x1b(B\x1b[m ",
+            "\x1b[34m⑂4\x1b(B\x1b[m ",
+            "\x1b[32m#2\x1b(B\x1b[m ",
+            "\x1b[36m↑4\x1b(B\x1b[m",
+            "\x1b(B\x1b[m]\x1b(B\x1b[m\n",
+        ));
+}
+
+#[test]
+fn the_prompt_line_without_color_counts_the_pull_requests_with_no_color_code() {
+    let repo = two_lanes();
+    cache(&repo, 0, &[Row::open(31, "lane-a")]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[main][⧉2 ⑂2 #1 ↑2]\n");
+}
+
+#[test]
 fn a_cache_that_older_versions_of_gitbutler_must_not_open_gives_no_pull_request() {
     let repo = two_lanes();
     cache(&repo, 1, &[Row::open(31, "lane-a")]);

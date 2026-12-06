@@ -3,7 +3,9 @@
 use serde::Serialize;
 
 use crate::Status;
-use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
+use crate::model::{
+    Changes, Detached, Operation, OperationKind, PullRequestState, Stack, Start, Target, Upstream,
+};
 use crate::shell::Shell;
 use crate::style::{Code, Style};
 
@@ -72,37 +74,10 @@ fn workspace(status: &Status, painter: &Painter) -> String {
         line += &painter.bracket(&painter.paint(&style.detached, &head));
     }
     if let Some(target) = &status.target {
-        let mut parts = vec![painter.paint(&style.branch, &target.branch)];
-        parts.extend(upstream_counts(&target.upstream, painter));
-        if let Some(publish) = &target.publish {
-            // The name of the publish branch shows also when nothing waits.
-            let mut fast_forward = format!("{}{}", style.symbols.fast_forward, publish.branch);
-            if publish.fast_forward > 0 {
-                fast_forward += &format!("{}{}", style.separator, publish.fast_forward);
-            }
-            parts.push(painter.paint(&style.fast_forward, &fast_forward));
-            parts.extend(upstream_counts(&publish.upstream, painter));
-            if let Some(not_in_target) = publish.not_in_target {
-                parts.extend(painter.count(
-                    &style.not_in_target,
-                    &style.symbols.not_in_target,
-                    not_in_target,
-                ));
-            }
-        }
-        line += &painter.bracket(&parts.join(&style.separator));
+        line += &painter.bracket(&target_group(target, painter));
     }
     if let Some(stacks) = &status.stacks {
-        let lanes = stacks.iter().flat_map(|stack| &stack.lanes);
-        let unpushed: usize = lanes.clone().map(|lane| lane.unpushed).sum();
-        // The stack count shows also as zero, so the group is never empty.
-        let stack_count = format!("{}{}", style.symbols.stacks, stacks.len());
-        let parts: Vec<String> = [painter.paint(&style.stacks, &stack_count)]
-            .into_iter()
-            .chain(painter.count(&style.lanes, &style.symbols.lanes, lanes.count()))
-            .chain(painter.count(&style.unpushed, &style.symbols.unpushed, unpushed))
-            .collect();
-        line += &painter.bracket(&parts.join(&style.separator));
+        line += &painter.bracket(&stacks_group(stacks, painter));
     }
     // The workspace group counts the commits to push, so the upstream of HEAD does not show.
     let flags = flags(&status.changes, painter);
@@ -110,6 +85,56 @@ fn workspace(status: &Status, painter: &Painter) -> String {
         line += &painter.bracket(&flags);
     }
     line
+}
+
+/// The target branch, and the commits that wait between it and the remote.
+fn target_group(target: &Target, painter: &Painter) -> String {
+    let style = painter.style;
+    let mut parts = vec![painter.paint(&style.branch, &target.branch)];
+    parts.extend(upstream_counts(&target.upstream, painter));
+    if let Some(publish) = &target.publish {
+        // The name of the publish branch shows also when nothing waits.
+        let mut fast_forward = format!("{}{}", style.symbols.fast_forward, publish.branch);
+        if publish.fast_forward > 0 {
+            fast_forward += &format!("{}{}", style.separator, publish.fast_forward);
+        }
+        parts.push(painter.paint(&style.fast_forward, &fast_forward));
+        parts.extend(upstream_counts(&publish.upstream, painter));
+        if let Some(not_in_target) = publish.not_in_target {
+            parts.extend(painter.count(
+                &style.not_in_target,
+                &style.symbols.not_in_target,
+                not_in_target,
+            ));
+        }
+    }
+    parts.join(&style.separator)
+}
+
+/// The counts of the stacks, the lanes, the pull requests and the commits to push.
+fn stacks_group(stacks: &[Stack], painter: &Painter) -> String {
+    let style = painter.style;
+    let lanes = stacks.iter().flat_map(|stack| &stack.lanes);
+    let unpushed: usize = lanes.clone().map(|lane| lane.unpushed).sum();
+    // A merged or a closed pull request does not count.
+    let pull_requests = lanes
+        .clone()
+        .filter_map(|lane| lane.pr.as_ref())
+        .filter(|pr| matches!(pr.state, PullRequestState::Open | PullRequestState::Draft))
+        .count();
+    // The stack count shows also as zero, so the group is never empty.
+    let stack_count = format!("{}{}", style.symbols.stacks, stacks.len());
+    let parts: Vec<String> = [painter.paint(&style.stacks, &stack_count)]
+        .into_iter()
+        .chain(painter.count(&style.lanes, &style.symbols.lanes, lanes.count()))
+        .chain(painter.count(
+            &style.pull_requests,
+            &style.symbols.pull_requests,
+            pull_requests,
+        ))
+        .chain(painter.count(&style.unpushed, &style.symbols.unpushed, unpushed))
+        .collect();
+    parts.join(&style.separator)
 }
 
 /// The commits to push and the commits to pull of a branch, each when it is not zero.

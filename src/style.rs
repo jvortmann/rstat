@@ -25,6 +25,7 @@ pub struct Style {
     pub not_in_target: Paint,
     pub stacks: Paint,
     pub lanes: Paint,
+    pub pull_requests: Paint,
     pub unpushed: Paint,
     pub symbols: Symbols,
     /// The text before each group.
@@ -54,6 +55,8 @@ pub struct Symbols {
     pub stacks: String,
     /// The lanes of a workspace.
     pub lanes: String,
+    /// The lanes with an open or a draft pull request.
+    pub pull_requests: String,
     /// The commits of the lanes that their remote branches do not have.
     pub unpushed: String,
 }
@@ -76,6 +79,7 @@ impl Default for Style {
             not_in_target: vec![Code::Color(1)],
             stacks: vec![Code::Color(4)],
             lanes: vec![Code::Color(4)],
+            pull_requests: vec![Code::Color(2)],
             unpushed: vec![Code::Color(6)],
             symbols: Symbols {
                 ahead: "↑".into(),
@@ -89,6 +93,7 @@ impl Default for Style {
                 not_in_target: "!".into(),
                 stacks: "⧉".into(),
                 lanes: "⑂".into(),
+                pull_requests: "#".into(),
                 unpushed: "↑".into(),
             },
             open: "[".into(),
@@ -116,6 +121,7 @@ impl Style {
             &mut self.not_in_target,
             &mut self.stacks,
             &mut self.lanes,
+            &mut self.pull_requests,
             &mut self.unpushed,
         ];
         for paint in paints {
