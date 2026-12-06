@@ -4,7 +4,8 @@ use crate::detect::{Adapter, Folder};
 use crate::model::Workspace;
 use crate::{Error, Status};
 
-/// The config key where GitButler keeps its target branch.
+/// The config key where GitButler keeps its target branch. `but` writes it to the config file
+/// of the repository, so a value in another config file has no effect.
 const TARGET_KEY: &str = "gitbutler.project.targetRef";
 
 /// The branches of the workspace commit. An older GitButler used `gitbutler/integration`.
@@ -17,7 +18,7 @@ impl Adapter for GitButler {
         let Some(repo) = folder.git()? else {
             return Ok(false);
         };
-        if repo.config_value(TARGET_KEY).is_some() {
+        if repo.local_config_value(TARGET_KEY).is_some() {
             return Ok(true);
         }
         // With no config key, HEAD on a workspace branch still marks a GitButler workspace.

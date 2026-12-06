@@ -7,7 +7,9 @@ use predicates::prelude::*;
 use serde_json::json;
 
 use assert_cmd::Command;
-use support::{Repo, rstat_in, zsh_in, zsh_in_terminal};
+use support::{
+    GlobalConfig, Repo, config_in_env, rstat_in, rstat_with_global_config, zsh_in, zsh_in_terminal,
+};
 
 #[test]
 fn prints_its_version() {
@@ -99,6 +101,22 @@ fn a_gitbutler_project_with_a_detached_head_reports_the_gitbutler_workspace() {
         (&status["workspace"], status["detached"].is_object()),
         (&json!("gitbutler"), true)
     );
+}
+
+#[test]
+fn a_target_key_outside_the_repository_config_makes_no_gitbutler_project() {
+    let (key, target) = ("gitbutler.project.targetRef", "refs/heads/main");
+    let repo = with_a_lane();
+    let global = GlobalConfig::with(&[(key, target)]);
+    let in_global = rstat_with_global_config(repo.path(), &global);
+    let mut in_env = rstat_in(repo.path());
+    config_in_env(&mut in_env, key, target);
+
+    for (mut rstat, place) in [(in_global, "global config"), (in_env, "environment")] {
+        let status = json_of(rstat.args(["status", "--json"]));
+
+        assert_eq!(status["workspace"], "plain", "{place}");
+    }
 }
 
 #[test]

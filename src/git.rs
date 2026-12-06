@@ -34,11 +34,14 @@ impl Repo {
         }))
     }
 
-    /// The value of the config key `key`, such as `core.bare`, or `None` when it is not set.
-    pub fn config_value(&self, key: &str) -> Option<String> {
+    /// The value of the config key `key`, such as `core.bare`, in the config file of the
+    /// repository, or `None` when that file does not set it. The global and the system
+    /// config and the environment have no effect.
+    pub fn local_config_value(&self, key: &str) -> Option<String> {
         self.repo
             .config_snapshot()
-            .string(key)
+            .plumbing()
+            .string_filter(key, |meta| meta.source == gix::config::Source::Local)
             .map(|value| value.to_string())
     }
 

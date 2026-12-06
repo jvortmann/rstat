@@ -171,6 +171,55 @@ impl Repo {
     }
 }
 
+/// A home folder in a temporary folder, with a global git config in it. It is deleted
+/// when it goes out of scope.
+pub struct GlobalConfig {
+    home: TempDir,
+}
+
+impl GlobalConfig {
+    /// Writes each key and value of `entries` to the global git config.
+    pub fn with(entries: &[(&str, &str)]) -> Self {
+        let config = GlobalConfig {
+            home: TempDir::new().unwrap(),
+        };
+        for (key, value) in entries {
+            let mut git = StdCommand::new("git");
+            isolate(&mut git);
+            let output = git
+                .arg("config")
+                .arg("--file")
+                .arg(config.file())
+                .args([key, value])
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "git config {key} failed");
+        }
+        config
+    }
+
+    fn file(&self) -> std::path::PathBuf {
+        self.home.path().join(".gitconfig")
+    }
+}
+
+/// The `rstat` binary, started in `dir`, with `global` as its global git config and home folder.
+pub fn rstat_with_global_config(dir: &Path, global: &GlobalConfig) -> Command {
+    let mut rstat = rstat_in(dir);
+    rstat
+        .env("HOME", global.home.path())
+        .env("GIT_CONFIG_GLOBAL", global.file());
+    rstat
+}
+
+/// Sets the git config key `key` to `value` for `rstat`, through the environment.
+pub fn config_in_env<'a>(rstat: &'a mut Command, key: &str, value: &str) -> &'a mut Command {
+    rstat
+        .env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", key)
+        .env("GIT_CONFIG_VALUE_0", value)
+}
+
 /// The `rstat` binary, started in `dir`.
 pub fn rstat_in(dir: &Path) -> Command {
     let mut rstat = Command::cargo_bin("rstat").unwrap();
