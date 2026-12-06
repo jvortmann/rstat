@@ -305,6 +305,73 @@ fn an_untracked_file_sets_the_untracked_flag() {
 }
 
 #[test]
+fn an_untracked_folder_of_many_files_sets_the_untracked_flag() {
+    let repo = started();
+    for part in 0..20 {
+        let folder = repo.path().join(format!("build/part{part}"));
+        std::fs::create_dir_all(&folder).unwrap();
+        for file in 0..50 {
+            std::fs::write(folder.join(format!("{file}.o")), "").unwrap();
+        }
+    }
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["untracked"]));
+}
+
+/// Each level of the untracked folder holds a file and the next folder. The last folder
+/// holds a `.gitignore` that nobody can read, and gix fails on it. A walk that reads every
+/// file of the folder always gets there. A walk that stops at the first untracked file
+/// can skip it. It gets there only when all 20 levels list their folder first.
+#[test]
+fn the_first_untracked_file_ends_the_walk() {
+    let repo = started();
+    let mut folder = repo.path().join("untracked");
+    for level in 0..20 {
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(format!("file{level}.txt")), "").unwrap();
+        folder.push(format!("folder{level}"));
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    let unreadable = folder.join(".gitignore");
+    std::fs::write(&unreadable, "*.log\n").unwrap();
+    std::fs::set_permissions(&unreadable, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(
+        std::fs::read(&unreadable).is_err(),
+        "the user can read a file of mode 000, so this test proves nothing"
+    );
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["untracked"]));
+}
+
+#[test]
+fn an_ignored_folder_sets_no_flag() {
+    let repo = started();
+    repo.write(".git/info/exclude", "build/\n");
+    std::fs::create_dir_all(repo.path().join("build")).unwrap();
+    repo.write("build/out.o", "");
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&[]));
+}
+
+#[test]
+fn show_untracked_files_set_to_no_clears_the_untracked_flag() {
+    let repo = started();
+    repo.git(&["config", "status.showUntrackedFiles", "no"]);
+    repo.write("new.txt", "new\n");
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&[]));
+}
+
+#[test]
+fn show_untracked_files_with_a_value_that_is_not_valid_keeps_the_untracked_flag() {
+    let repo = started();
+    repo.git(&["config", "status.showUntrackedFiles", "maybe"]);
+    repo.write("new.txt", "new\n");
+
+    assert_eq!(status_json(repo.path())["changes"], changes(&["untracked"]));
+}
+
+#[test]
 fn a_changed_file_sets_the_changed_flag() {
     let repo = started();
     repo.write("kept.txt", "changed\n");

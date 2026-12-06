@@ -4,11 +4,14 @@
 mod branches;
 mod history;
 
+use std::ops::ControlFlow;
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
+use gix::dir::walk::EmissionMode;
 use gix::prelude::ObjectIdExt;
 use gix::status::plumbing::index_as_worktree::{Change, Conflict, EntryStatus};
-use gix::status::{Item, index_worktree};
+use gix::status::{Item, UntrackedFiles, index_worktree};
 
 use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
 
@@ -168,15 +171,66 @@ impl Repo {
 
     /// The kinds of change in the files of the worktree and the index.
     pub fn changes(&self) -> Result<Changes, Error> {
-        let mut changes = Changes::default();
-        let items = self.repo.status(gix::progress::Discard)?.into_iter(None)?;
-        for item in items {
-            match item? {
-                Item::IndexWorktree(item) => add_worktree_change(&mut changes, &item),
-                Item::TreeIndex(_) => changes.staged = true,
+        // The walk for untracked files runs beside the status, as in the status of `gix`.
+        let walk = Repo {
+            repo: self.repo.clone(),
+        };
+        std::thread::scope(|scope| {
+            let untracked = scope.spawn(move || walk.untracked());
+            let mut changes = Changes::default();
+            let items = self
+                .repo
+                .status(gix::progress::Discard)?
+                .untracked_files(UntrackedFiles::None)
+                .into_iter(None)?;
+            for item in items {
+                match item? {
+                    Item::IndexWorktree(item) => add_worktree_change(&mut changes, &item),
+                    Item::TreeIndex(_) => changes.staged = true,
+                }
             }
-        }
-        Ok(changes)
+            changes.untracked = untracked.join().expect("the walk does not panic")?;
+            Ok(changes)
+        })
+    }
+
+    /// Says whether the status shows an untracked file.
+    fn untracked(&self) -> Result<bool, Error> {
+        Ok(self.shows_untracked_files() && self.has_untracked_file()?)
+    }
+
+    /// Says whether the config key `status.showUntrackedFiles` lets the status show
+    /// untracked files. Only `no` and the false forms of a boolean hide them. A value
+    /// that is not valid shows them, as in the lenient config of `gix`.
+    fn shows_untracked_files(&self) -> bool {
+        let key = &gix::config::tree::Status::SHOW_UNTRACKED_FILES;
+        let Some(value) = self.repo.config_snapshot().string(key) else {
+            return true;
+        };
+        !matches!(
+            key.try_into_show_untracked_files(&*value),
+            Ok(UntrackedFiles::None)
+        )
+    }
+
+    /// Says whether the worktree has an untracked file that the ignore rules do not hide.
+    /// The walk stops at the first one, as git does. The walk of a `gix` status reads
+    /// each file of an untracked folder before it gives the folder.
+    fn has_untracked_file(&self) -> Result<bool, Error> {
+        let index = self.repo.index_or_empty()?;
+        let options = self
+            .repo
+            .dirwalk_options()?
+            .emit_untracked(EmissionMode::Matching);
+        let mut delegate = FirstUntracked::default();
+        self.repo.dirwalk(
+            &index,
+            Vec::<&str>::new(),
+            &AtomicBool::default(),
+            options,
+            &mut delegate,
+        )?;
+        Ok(delegate.found)
     }
 
     /// The target and the new commit of the newest `checkout: moving from A to B`
@@ -249,26 +303,41 @@ impl Repo {
     }
 }
 
+/// A delegate of the directory walk that stops at the first untracked entry.
+#[derive(Default)]
+struct FirstUntracked {
+    found: bool,
+}
+
+impl gix::dir::walk::Delegate for FirstUntracked {
+    fn emit(
+        &mut self,
+        entry: gix::dir::EntryRef<'_>,
+        _collapsed_directory_status: Option<gix::dir::entry::Status>,
+    ) -> gix::dir::walk::Action {
+        if entry.status == gix::dir::entry::Status::Untracked {
+            self.found = true;
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    }
+}
+
 /// Sets the flag for one difference between the index and the worktree.
 fn add_worktree_change(changes: &mut Changes, item: &index_worktree::Item) {
-    match item {
-        index_worktree::Item::DirectoryContents { entry, .. } => {
-            changes.untracked |= entry.status == gix::dir::entry::Status::Untracked;
+    let index_worktree::Item::Modification { status, .. } = item else {
+        return;
+    };
+    match status {
+        EntryStatus::Conflict { summary, .. } => {
+            add_conflict(changes, conflict_letters(*summary));
         }
-        index_worktree::Item::Modification { status, .. } => match status {
-            EntryStatus::Conflict { summary, .. } => {
-                add_conflict(changes, conflict_letters(*summary));
-            }
-            EntryStatus::Change(Change::Removed) => changes.deleted = true,
-            EntryStatus::Change(
-                Change::Modification { .. }
-                | Change::Type { .. }
-                | Change::SubmoduleModification(_),
-            ) => {
-                changes.changed = true;
-            }
-            _ => {}
-        },
+        EntryStatus::Change(Change::Removed) => changes.deleted = true,
+        EntryStatus::Change(
+            Change::Modification { .. } | Change::Type { .. } | Change::SubmoduleModification(_),
+        ) => {
+            changes.changed = true;
+        }
         _ => {}
     }
 }
