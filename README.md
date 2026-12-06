@@ -34,6 +34,28 @@ Other states:
 - Bisect: `[no branch, bisect started on main]`.
 - Outside a repository, and before the first commit: no output, exit 0.
 
+### In a GitButler workspace
+
+In a GitButler project, the line describes the workspace, as the GitButler app does, and not the branch of HEAD. In the trunk flow, the target `trunk` has 2 commits that wait for the fast-forward of `main`. The workspace has 2 stacks with 3 lanes, 1 open pull request and 4 lane commits to push:
+
+```console
+$ rstat --no-color
+[trunk →main 2][⧉2 ⑂3 #1 ↑4][•]
+```
+
+The first group is the target branch, in bold:
+
+- With an upstream: `↑N` commits to push (cyan) and `↓N` commits to pull (red), such as `[main ↑2 ↓1]`.
+- In the trunk flow, with no upstream: `→main N`, the commits that wait for the fast-forward of `main` (cyan). Then `↑N` and `↓N` of `main` against its upstream, and `!N`, the commits of `main` that the target does not have (red).
+
+The second group is the workspace:
+
+- `⧉N` stacks and `⑂N` lanes (blue).
+- `#N` lanes with an open or a draft pull request (green). The count comes from the PR cache of GitButler.
+- `↑N` lane commits that their remote branches do not have (cyan).
+
+A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group. Decision record 0012 gives the rules.
+
 Options, also valid after `status`. Both have no effect on `status` yet, because it prints JSON:
 
 - `--no-color`: no color codes.
@@ -149,7 +171,7 @@ Then run `mise install`.
 
 ## Limits
 
-- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes, with their pull requests. The prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
+- rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes, with their pull requests. With no target key in `.git/config`, the prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
 
