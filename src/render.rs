@@ -66,6 +66,11 @@ pub fn prompt(status: &Status, style: &Style, shell: &dyn Shell) -> String {
 fn workspace(status: &Status, painter: &Painter) -> String {
     let style = painter.style;
     let mut line = String::new();
+    // A rebase or a bisect detaches HEAD, and the user must still see it.
+    if let Some(detached) = &status.detached {
+        let head = detached_text(detached, &status.operation);
+        line += &painter.bracket(&painter.paint(&style.detached, &head));
+    }
     if let Some(target) = &status.target {
         line += &painter.bracket(&painter.paint(&style.branch, &target.branch));
     }

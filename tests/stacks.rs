@@ -254,6 +254,25 @@ fn the_prompt_line_of_a_workspace_shows_the_change_flags_and_not_the_upstream_of
         .stdout("[main][⧉1 ⑂1 ↑1][•]\n");
 }
 
+#[test]
+fn the_prompt_line_of_a_workspace_with_a_detached_head_shows_the_head_first() {
+    let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
+    repo.write("README", "lane\n");
+    repo.git(&["commit", "--quiet", "--all", "--message", "Lane"]);
+    repo.git(&["switch", "--quiet", "main"]);
+    repo.write("README", "main\n");
+    repo.git(&["commit", "--quiet", "--all", "--message", "Main"]);
+    let repo = repo.gitbutler_project("refs/heads/main");
+    repo.git(&["switch", "--quiet", "lane-a"]);
+    repo.stop_in(&["rebase", "main"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[no branch, rebasing lane-a][main][⧉0][Ϟ]\n");
+}
+
 /// A workspace with the lane `lane-a`, whose commits have the marks of a conflicted
 /// commit of GitButler: the trailer `GitButler-Conflict`, and entries in the root tree.
 fn with_conflicted_commits() -> Repo {
