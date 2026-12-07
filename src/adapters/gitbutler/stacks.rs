@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 
 use super::{TARGET_KEY, WORKSPACE_BRANCHES};
-use crate::Error;
 use crate::git::{Branch, CommitFacts, CommitId, Repo};
 use crate::model::{Commit, Lane, Stack};
+use crate::{Detail, Error};
 
 /// The branches of GitButler that are no lane, such as `gitbutler/workspace`.
 const TECHNICAL_BRANCHES: &str = "gitbutler/";
@@ -16,8 +16,9 @@ const CONFLICT_TRAILER: &str = "GitButler-Conflict";
 /// The most commits that the JSON lists for one lane, as the sidebar of the app shows.
 const COMMITS_PER_LANE: usize = 8;
 
-/// The stacks of the workspace in `repo`, or `None` when the target is unknown.
-pub fn read(repo: &Repo) -> Result<Option<Vec<Stack>>, Error> {
+/// The stacks of the workspace in `repo`, or `None` when the target is unknown. Each lane
+/// has the parts that `detail` asks for.
+pub fn read(repo: &Repo, detail: Detail) -> Result<Option<Vec<Stack>>, Error> {
     let Some(target) = target(repo)? else {
         return Ok(None);
     };
@@ -34,7 +35,7 @@ pub fn read(repo: &Repo) -> Result<Option<Vec<Stack>>, Error> {
     let mut placed = HashSet::new();
     for tip in stack_tips(repo, head)? {
         if workspace.contains(&tip)
-            && let Some(stack) = stack(repo, tip, target, &lanes, &mut placed)?
+            && let Some(stack) = stack(repo, tip, target, &lanes, &mut placed, detail)?
         {
             stacks.push(stack);
         }
@@ -77,6 +78,7 @@ fn stack(
     target: CommitId,
     lanes: &[(Branch, HashSet<CommitId>)],
     placed: &mut HashSet<String>,
+    detail: Detail,
 ) -> Result<Option<Stack>, Error> {
     let stack_reach = reach(repo, tip, target)?;
     let mut stack: Vec<(&Branch, Vec<CommitId>)> = Vec::new();
@@ -94,7 +96,7 @@ fn stack(
     });
     let mut lanes = Vec::new();
     for (branch, lower) in stack {
-        lanes.push(lane(repo, branch, target, &lower)?);
+        lanes.push(lane(repo, branch, target, &lower, detail)?);
     }
     Ok(Some(Stack { lanes }))
 }
@@ -113,11 +115,24 @@ fn lower_tips(
 }
 
 /// The lane of `branch`, with the commits that the target and the lanes below do not have.
-fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> Result<Lane, Error> {
+/// With `Detail::Summary`, it reads no message, root tree or short id of these commits.
+fn lane(
+    repo: &Repo,
+    branch: &Branch,
+    target: CommitId,
+    lower: &[CommitId],
+    detail: Detail,
+) -> Result<Lane, Error> {
     let mut hidden = vec![target];
     hidden.extend(lower);
     let commits = repo.commits_between(branch.tip, &hidden)?;
-    let (conflicted, listed) = listed_commits(repo, &commits)?;
+    let (conflicted, listed) = match detail {
+        Detail::Summary => (None, None),
+        Detail::Full => {
+            let (conflicted, listed) = listed_commits(repo, &commits)?;
+            (Some(conflicted), Some(listed))
+        }
+    };
     let remote = remote_branch(repo, &branch.name)?;
     let unpushed = match &remote {
         Some(remote) => {

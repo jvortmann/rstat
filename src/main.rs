@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand, ValueEnum};
+use rstat::Detail;
 use rstat::shell::{Ansi, Shell, Zsh};
 use rstat::style::Style;
 
@@ -50,7 +51,8 @@ fn main() -> anyhow::Result<()> {
 
 fn print_prompt(no_color: bool, shell: &dyn Shell) -> anyhow::Result<()> {
     let folder = std::env::current_dir()?;
-    if let Some(status) = rstat::status(&folder)? {
+    // The prompt line shows no commit of a lane, so it asks for the summary.
+    if let Some(status) = rstat::status(&folder, Detail::Summary)? {
         let style = style(status.nerd_font, no_color);
         println!("{}", rstat::render::prompt(&status, &style, shell));
     }
@@ -82,7 +84,7 @@ fn shell(name: Option<ShellName>) -> &'static dyn Shell {
 
 fn print_status() -> anyhow::Result<()> {
     let folder = std::env::current_dir()?;
-    if let Some(status) = rstat::status(&folder)? {
+    if let Some(status) = rstat::status(&folder, Detail::Full)? {
         println!("{}", rstat::render::json(&status)?);
     }
     Ok(())

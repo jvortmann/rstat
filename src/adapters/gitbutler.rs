@@ -6,7 +6,7 @@ mod target;
 
 use crate::detect::{Adapter, Folder};
 use crate::model::Workspace;
-use crate::{Error, Status};
+use crate::{Detail, Error, Status};
 
 /// The config key where GitButler keeps its target branch. `but` writes it to the config file
 /// of the repository, so a value in another config file has no effect.
@@ -36,14 +36,14 @@ impl Adapter for GitButler {
             .is_some_and(|branch| WORKSPACE_BRANCHES.contains(&branch.as_str())))
     }
 
-    fn status(&self, folder: &Folder) -> Result<Option<Status>, Error> {
+    fn status(&self, folder: &Folder, detail: Detail) -> Result<Option<Status>, Error> {
         let repo = folder
             .git()?
             .expect("detection calls status only after applies");
         let Some(status) = super::git::core(repo, Workspace::GitButler)? else {
             return Ok(None);
         };
-        let mut stacks = stacks::read(repo)?;
+        let mut stacks = stacks::read(repo, detail)?;
         if let Some(stacks) = &mut stacks {
             pull_requests::add(repo, stacks);
         }

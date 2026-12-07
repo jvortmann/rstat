@@ -8,6 +8,15 @@ mod target;
 pub use pull_request::{PullRequest, PullRequestState};
 pub use target::{Publish, Target};
 
+/// How much of the status the caller asks for. Decision record 0014 gives the rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Detail {
+    /// The parts that the prompt line shows: a lane has no `conflicted` and no `commits`.
+    Summary,
+    /// Every part, as the JSON shows it.
+    Full,
+}
+
 /// The status of one repository.
 #[derive(Debug, Serialize)]
 pub struct Status {
@@ -151,10 +160,13 @@ pub struct Lane {
     /// The short name of the remote branch of the lane, such as `origin/lane-a`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote: Option<String>,
-    /// The commits of `count` that GitButler marked as conflicted.
-    pub conflicted: usize,
+    /// The commits of `count` that GitButler marked as conflicted. Absent with `Detail::Summary`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflicted: Option<usize>,
     /// The newest of those commits, newest first. Decision record 0009 gives the limit.
-    pub commits: Vec<Commit>,
+    /// Absent with `Detail::Summary`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commits: Option<Vec<Commit>>,
     /// The pull request of the lane, from the PR cache of GitButler.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pr: Option<PullRequest>,

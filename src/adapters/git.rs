@@ -2,7 +2,7 @@
 
 use crate::detect::{Adapter, Folder};
 use crate::model::Workspace;
-use crate::{Error, Status, Vcs, git};
+use crate::{Detail, Error, Status, Vcs, git};
 
 pub struct Git;
 
@@ -15,7 +15,7 @@ impl Adapter for Git {
         Ok(folder.git()?.is_some())
     }
 
-    fn status(&self, folder: &Folder) -> Result<Option<Status>, Error> {
+    fn status(&self, folder: &Folder, _detail: Detail) -> Result<Option<Status>, Error> {
         let repo = folder
             .git()?
             .expect("detection calls status only after applies");

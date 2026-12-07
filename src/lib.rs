@@ -12,10 +12,11 @@ pub mod style;
 use std::path::Path;
 
 pub use error::Error;
-pub use model::{Status, Vcs};
+pub use model::{Detail, Status, Vcs};
 
 /// Returns the status of the repository that holds `folder`.
 /// It returns `None` outside a repository, and when the repository has nothing to show.
-pub fn status(folder: &Path) -> Result<Option<Status>, Error> {
-    detect::detect(folder, adapters::ALL)
+/// `detail` says which parts the status holds.
+pub fn status(folder: &Path, detail: Detail) -> Result<Option<Status>, Error> {
+    detect::detect(folder, adapters::ALL, detail)
 }

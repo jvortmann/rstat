@@ -3,7 +3,7 @@
 use std::cell::OnceCell;
 use std::path::Path;
 
-use crate::{Error, Status, git};
+use crate::{Detail, Error, Status, git};
 
 /// The git config key that picks the adapter: `auto`, or the name of an adapter.
 const VCS_SETTING: &str = "rstat.vcs";
@@ -25,9 +25,10 @@ pub trait Adapter {
     /// Says whether this adapter reads the repository whose top folder is `folder`.
     fn applies(&self, folder: &Folder) -> Result<bool, Error>;
 
-    /// Fills the status model for that repository. It returns `None` when the
-    /// repository has nothing to show, such as before its first commit.
-    fn status(&self, folder: &Folder) -> Result<Option<Status>, Error>;
+    /// Fills the status model for that repository, with the parts that `detail` asks for.
+    /// It returns `None` when the repository has nothing to show, such as before its first
+    /// commit.
+    fn status(&self, folder: &Folder, detail: Detail) -> Result<Option<Status>, Error>;
 }
 
 /// A folder that detection asks the adapters about.
@@ -88,7 +89,11 @@ impl<'a> Folder<'a> {
 /// status gets a note when the setting has an unknown value, or when the named adapter
 /// did not apply. The status also gets the setting `rstat.nerdfont` of that folder, with
 /// a note when its value is not a boolean.
-pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>, Error> {
+pub fn detect(
+    start: &Path,
+    adapters: &[&dyn Adapter],
+    detail: Detail,
+) -> Result<Option<Status>, Error> {
     for path in start.ancestors() {
         let folder = Folder::new(path);
         let setting = folder.vcs_setting()?;
@@ -115,7 +120,7 @@ pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>,
         };
         if let Some(adapter) = forced {
             if adapter.applies(&folder)? {
-                let status = adapter.status(&folder)?;
+                let status = adapter.status(&folder, detail)?;
                 return Ok(status.map(|status| with_settings(status, notes)));
             }
             notes.push(format!(
@@ -126,7 +131,7 @@ pub fn detect(start: &Path, adapters: &[&dyn Adapter]) -> Result<Option<Status>,
         }
         for adapter in adapters {
             if adapter.applies(&folder)? {
-                let status = adapter.status(&folder)?;
+                let status = adapter.status(&folder, detail)?;
                 return Ok(status.map(|status| with_settings(status, notes)));
             }
         }
