@@ -19,8 +19,6 @@ pub struct CommitFacts {
     pub title: String,
     /// The keys of the trailers of the message, such as `Signed-off-by`.
     pub trailer_keys: Vec<String>,
-    /// The names of the entries in the root tree.
-    pub root_entries: Vec<String>,
 }
 
 impl Repo {
@@ -36,15 +34,20 @@ impl Repo {
                     .collect()
             })
             .unwrap_or_default();
-        let mut root_entries = Vec::new();
-        for entry in commit.tree()?.iter() {
-            root_entries.push(entry?.filename().to_string());
-        }
         Ok(CommitFacts {
             title: message.summary().to_string(),
             trailer_keys,
-            root_entries,
         })
+    }
+
+    /// The names of the entries in the root tree of `commit`.
+    pub fn root_entries(&self, commit: CommitId) -> Result<Vec<String>, Error> {
+        let commit = self.repo.find_commit(commit.0)?;
+        let mut names = Vec::new();
+        for entry in commit.tree()?.iter() {
+            names.push(entry?.filename().to_string());
+        }
+        Ok(names)
     }
 
     /// The short id of `commit`, as `git rev-parse --short` gives it.

@@ -159,7 +159,7 @@ fn listed_commits(repo: &Repo, commits: &[CommitId]) -> Result<(usize, Vec<Commi
     let mut conflicted = 0;
     for commit in commits {
         let facts = repo.commit_facts(*commit)?;
-        let is_conflicted = is_conflicted(&facts);
+        let is_conflicted = is_conflicted(repo, *commit, &facts)?;
         conflicted += usize::from(is_conflicted);
         if listed.len() < COMMITS_PER_LANE {
             listed.push(Commit {
@@ -174,16 +174,19 @@ fn listed_commits(repo: &Repo, commits: &[CommitId]) -> Result<(usize, Vec<Commi
 
 /// Says whether GitButler marked the commit as conflicted: the message has the trailer
 /// `GitButler-Conflict`, and the root tree has an entry `.auto-resolution` or `.conflict-*`.
-fn is_conflicted(facts: &CommitFacts) -> bool {
+/// It reads the root tree only for a message with the trailer.
+fn is_conflicted(repo: &Repo, commit: CommitId, facts: &CommitFacts) -> Result<bool, Error> {
     let trailer = facts
         .trailer_keys
         .iter()
         .any(|key| key.eq_ignore_ascii_case(CONFLICT_TRAILER));
-    let entry = facts
-        .root_entries
+    if !trailer {
+        return Ok(false);
+    }
+    Ok(repo
+        .root_entries(commit)?
         .iter()
-        .any(|name| name == ".auto-resolution" || name.starts_with(".conflict-"));
-    trailer && entry
+        .any(|name| name == ".auto-resolution" || name.starts_with(".conflict-")))
 }
 
 /// The remote branch of the lane `name`: its upstream, else the first
