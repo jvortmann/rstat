@@ -6,7 +6,7 @@ rstat shows the state of the repository in the current folder.
 
 rstat is one Rust binary with two outputs. Bare `rstat` prints a prompt line for the shell. `rstat status` prints JSON for programs.
 
-Crate 0.2.1 holds version 1, for plain git, and the first part of version 2, for GitButler projects. It also adds Nerd Font icons for the workspace group, with the git config key `rstat.nerdfont`. The crate version is not the `version` field of the JSON schema. rstat reads plain git with `gix`, a git implementation in Rust. It never starts a `git` process. It never writes to the repository, so it does not touch the index and does not fetch.
+Crate 0.2.1 holds version 1, for plain git, and version 2, for GitButler projects. It also adds Nerd Font icons for the workspace group, with the git config key `rstat.nerdfont`. The crate version is not the `version` field of the JSON schema. rstat reads plain git with `gix`, a git implementation in Rust. It never starts a `git` process. It never writes to the repository, so it does not touch the index and does not fetch.
 
 With `--shell zsh` and `TERM=xterm-256color`, the prompt line matches, byte for byte, the output of the zsh prompt function that rstat replaces. The records in `docs/decisions/` (0003, 0004 and 0006) list the cases that differ.
 
@@ -56,9 +56,13 @@ The second group is the workspace:
 
 **Experimental: pull requests.** The PR info is experimental, because rstat reads the internal cache of GitButler directly: the table `forge_reviews` in `.git/gitbutler/but.sqlite`. This is for speed, and rstat stays self-contained. The read takes under 1 ms, while a run of `but` costs about 35 ms and needs `but` installed. A future GitButler release can change that table. Then rstat shows no PR info, because its checks make the read fail soft, and nothing else breaks.
 
+The target counts and the lane counts come from the remote-tracking refs, so they are as of the last fetch. rstat never fetches.
+
+The workspace `↑N` counts commits, not content. It counts the lane commits that the remote branch of each lane does not have. A rebase, such as the one that `but pull` makes, gives each lane commit a new id. The remote branch then has none of them. So every commit of each rebased lane counts, until you push the lane again. A lane with no remote branch counts all its commits.
+
 A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group, before the target group. Decision record 0012 gives the rules.
 
-Options, also valid after `status`. Both have no effect on `status` yet, because it prints JSON:
+Options, also valid after `status`. Both have no effect on `status`, because it prints JSON:
 
 - `--no-color`: no color codes.
 - `--shell zsh|ansi`: how to escape the color codes. `zsh` puts each code between `%{` and `%}` for `PROMPT`. `ansi` writes plain codes for a terminal.
@@ -115,17 +119,86 @@ Detached HEAD:
 {"version":1,"vcs":"git","workspace":"plain","detached":{"at":"a0a2464"},"changes":{"conflict":false,"deleted":false,"untracked":false,"changed":false,"staged":false}}
 ```
 
-Schema, version 1. A field that does not apply is absent, never null or zero.
+A GitButler workspace in the trunk flow, with one lane that has an open pull request. Its prompt line is `[⧓ ◎ trunk → main 2 ↑1][⧉1 ⑂1 #1 ↑1][•]`. rstat prints one line. Here `jq` formats it for reading:
+
+```json
+{
+  "version": 1,
+  "vcs": "git",
+  "workspace": "gitbutler",
+  "target": {
+    "branch": "trunk",
+    "publish": {
+      "branch": "main",
+      "fast_forward": 2,
+      "upstream": {
+        "ahead": 1,
+        "behind": 0
+      }
+    }
+  },
+  "branch": "gitbutler/workspace",
+  "changes": {
+    "conflict": false,
+    "deleted": false,
+    "untracked": true,
+    "changed": false,
+    "staged": false
+  },
+  "stacks": [
+    {
+      "lanes": [
+        {
+          "name": "feat-search",
+          "count": 2,
+          "unpushed": 1,
+          "remote": "origin/feat-search",
+          "conflicted": 0,
+          "commits": [
+            {
+              "id": "cadaa4f",
+              "title": "Search as you type",
+              "conflicted": false
+            },
+            {
+              "id": "8365a8a",
+              "title": "Add a search box",
+              "conflicted": false
+            }
+          ],
+          "pr": {
+            "number": 7,
+            "title": "Add a search box",
+            "url": "https://github.com/<account>/demo/pull/7",
+            "state": "open",
+            "last_sync_at": "2026-12-07 10:30:00"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+Schema, version 1. A field that does not apply is absent, not null. A count that applies can be 0.
 
 - `version`: `1`. New fields do not change it.
 - `vcs`: the kind of repository, `"git"`.
 - `workspace`: `"plain"` for a plain git repository, `"gitbutler"` for a GitButler project. "How detection works" says which adapter gives which value.
-- `branch`: the checked-out branch. Absent with a detached HEAD.
+- `branch`: the checked-out branch. Absent with a detached HEAD. In a workspace, it is the branch that HEAD sits on, such as `gitbutler/workspace`, or a lane in single-branch mode.
 - `detached`: `{"at": name}` when HEAD is at the commit of the last checkout. `{"from": name}` when it moved on. The name is a tag, a remote branch, a `refs/heads/<branch>` or a short commit id, as `git status` prints it. One exception: the HEAD reflog can have no checkout entry. Then rstat gives `at` and the short id, where git shows "no branch".
 - `upstream`: `{"ahead": n, "behind": n}`. Present only when the branch has an upstream and its remote-tracking ref exists. The numbers are as of the last fetch.
 - `operation`: present only during an operation that stopped. `kind` is `rebase`, `bisect`, `am`, `merge`, `cherry-pick` or `revert`. A rebase or a bisect that started on a branch adds `branch`. A bisect from a detached HEAD adds `commit`, a short id. Only one operation shows, the first of that list.
 - `changes`: always present, with five booleans: `conflict` (both sides changed a file), `deleted` (unstaged delete), `untracked`, `changed` (unstaged change), `staged`.
 - `notes`: a list of sentences for a person. One tells why rstat did not use the adapter that `rstat.vcs` names. One tells that `rstat.nerdfont` has a value that is not a boolean. Absent when there is no note. The prompt line does not show them.
+- `target`: from the GitButler adapter only. Absent when rstat cannot find the target branch. Decision record 0010 has the rules. Fields:
+  - `branch`: the target branch, such as `trunk`.
+  - `upstream`: `{"ahead": n, "behind": n}` of the target against its upstream, as of the last fetch. Absent when the target has no upstream.
+  - `publish`: present only in the trunk flow, when the target has no upstream. It names the branch that you fast-forward to the target and then push, such as `main`. rstat finds it as the local branch that tracks the default branch of the remote. Fields:
+    - `branch`: that branch.
+    - `fast_forward`: the commits of the target that it does not have.
+    - `upstream`: `{"ahead": n, "behind": n}` against its own upstream. Absent when the branch has no upstream or its remote-tracking ref does not exist.
+    - `not_in_target`: the commits of it that the target does not have. Absent when there are none.
 - `stacks`: from the GitButler adapter only. The stacks of the workspace, in the order of the parents of the workspace commit. A workspace with no lane gives `[]`. Absent when rstat cannot read the target. Each stack has `lanes`, the top lane first. A lane has these fields:
   - `name`: the branch.
   - `count`: the commits of the lane that the target and the lanes below it do not have.
@@ -168,15 +241,28 @@ The git adapter reads refs, config, the HEAD reflog and the worktree status thro
 
 ## Speed
 
-The budget is 11 ms or less for one warm prompt call in a plain repository. In an earlier measurement, the zsh function that rstat replaces took about 11.5 ms. That figure set the budget.
+The budget is 11 ms or less for one warm prompt call in a plain repository. In an earlier measurement, the zsh function that rstat replaces took about 11.5 ms. That figure set the budget. In a GitButler workspace, the budget is 18 milliseconds. That is the plain budget plus about 6.6 milliseconds to read the lanes from refs, with some slack.
 
-Measured with `bench/speed.zsh` on an Apple M3 Max with other load on the machine. Each case is 50 calls of `$(rstat)` in zsh.
+The load on the machine differed from case to case. Each line says the load when it matters. The bench cases ran with `bench/speed.zsh` on an Apple M3 Max. Each bench case is 50 calls of `$(rstat)` in zsh.
 
 - A plain clone, 331 tracked files in 115 folders. Median 7.2 to 8.2 ms, p95 8.0 to 10.1 ms, over 3 passes. The zsh function: 9.1 to 10.4 ms.
 - A generated repository, 30,000 files in 3,300 folders. Median 78 to 95 ms. The zsh function: 53 ms. This misses the budget. `gix` has no untracked cache, and version 1 accepts that.
 - No repository: 2.8 to 3.4 ms. No commit: 3.2 to 4.1 ms. A stopped rebase: 4.0 to 5.0 ms.
+- A real GitButler project with 4 stacks and 9 lanes. Median 10.7 ms on a quiet machine.
+- The generated workspace of the bench has 800 files, 9 lanes in 4 stacks and 117 lane commits. It has 8 open PRs. Median 11.8 to 13.5 ms, p95 13.5 to 20.5 ms, over 4 passes. Other builds gave a load average of 11 to 19.
+- A real project with 4 lanes, under that load: p95 of 18.4 to 23.9 ms. That is over the budget. A run on a quiet machine is still to do.
 
-Run it with `zsh -f bench/speed.zsh WORKDIR </dev/null`. Add `-c <source>` to include the plain clone case. Add `-p <file that defines git_prompt_string>` to time the zsh function too. Add `-h` for the options.
+Run it with `zsh -f bench/speed.zsh [options] WORKDIR </dev/null`. WORKDIR is a new or empty folder. Each run times five cases. They are a generated GitButler workspace, a generated large plain repository, no repository, no commit and a stopped rebase. The bench makes the workspace without `but`, but it needs the `sqlite3` program. It prints the median, the p95 and the prompt line of each case.
+
+Options:
+
+- `-c <source>[@<branch>]`: clone a repository as one more plain case. You can give it more than once.
+- `-r <repository>`: time a repository in place, such as a real GitButler project. The bench writes nothing there. You can give it more than once.
+- `-f <files>`: the number of files of the generated large repository. The default is 30000.
+- `-p <file that defines git_prompt_string>`: time the zsh function too.
+- `-n <runs>`: the number of runs. The default is 50.
+- `-b <binary>`: the binary to time. The default is a release build.
+- `-h`: show the usage.
 
 ## Install
 
@@ -197,6 +283,7 @@ Then run `mise install`.
 ## Limits
 
 - rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes, with their pull requests. With no target key in `.git/config`, the prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
+- The prompt line does not show conflicted commits. The JSON counts them for each lane in `conflicted`, and marks each listed commit.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
 
