@@ -1,6 +1,6 @@
 # 12. The prompt line of a GitButler workspace
 
-- Status: accepted
+- Status: accepted, but the plan dropped the long form on 2026-12-07.
 - Date: 2026-12-06
 
 ## Context
