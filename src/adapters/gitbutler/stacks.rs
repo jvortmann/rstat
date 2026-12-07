@@ -117,20 +117,7 @@ fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> R
     let mut hidden = vec![target];
     hidden.extend(lower);
     let commits = repo.commits_between(branch.tip, &hidden)?;
-    let mut listed = Vec::new();
-    let mut conflicted = 0;
-    for commit in &commits {
-        let facts = repo.commit_facts(*commit)?;
-        let is_conflicted = is_conflicted(&facts);
-        conflicted += usize::from(is_conflicted);
-        if listed.len() < COMMITS_PER_LANE {
-            listed.push(Commit {
-                id: repo.short_id(*commit)?,
-                title: facts.title,
-                conflicted: is_conflicted,
-            });
-        }
-    }
+    let (conflicted, listed) = listed_commits(repo, &commits)?;
     let remote = remote_branch(repo, &branch.name)?;
     let unpushed = match &remote {
         Some(remote) => {
@@ -148,6 +135,26 @@ fn lane(repo: &Repo, branch: &Branch, target: CommitId, lower: &[CommitId]) -> R
         commits: listed,
         pr: None,
     })
+}
+
+/// The number of conflicted commits in `commits`, and the first `COMMITS_PER_LANE` commits of
+/// `commits`, each with its short id, title and conflicted flag.
+fn listed_commits(repo: &Repo, commits: &[CommitId]) -> Result<(usize, Vec<Commit>), Error> {
+    let mut listed = Vec::new();
+    let mut conflicted = 0;
+    for commit in commits {
+        let facts = repo.commit_facts(*commit)?;
+        let is_conflicted = is_conflicted(&facts);
+        conflicted += usize::from(is_conflicted);
+        if listed.len() < COMMITS_PER_LANE {
+            listed.push(Commit {
+                id: repo.short_id(*commit)?,
+                title: facts.title,
+                conflicted: is_conflicted,
+            });
+        }
+    }
+    Ok((conflicted, listed))
 }
 
 /// Says whether GitButler marked the commit as conflicted: the message has the trailer
