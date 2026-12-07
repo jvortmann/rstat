@@ -4,7 +4,9 @@ mod support;
 use std::path::Path;
 
 use serde_json::json;
-use support::{Repo, each_lane, lanes_with, list, rstat_in, values_of};
+use support::{
+    CONFLICT_TRAILER, Repo, commit_files, each_lane, lanes_with, list, rstat_in, values_of,
+};
 
 #[test]
 fn a_workspace_with_no_lane_reports_no_stack() {
@@ -361,28 +363,6 @@ fn with_conflicted_commits() -> Repo {
     }
     repo.gitbutler_project("refs/heads/main")
         .gitbutler_workspace("gitbutler/workspace", &["lane-a"])
-}
-
-/// The trailer that GitButler adds to the message of a conflicted commit.
-const CONFLICT_TRAILER: &str = "GitButler-Conflict: This is a GitButler-managed conflicted commit.";
-
-/// Writes the files `write`, deletes the folders `delete`, and commits all with the
-/// paragraphs of `message`.
-fn commit_files(repo: &Repo, write: &[&str], delete: &[&str], message: &[&str]) {
-    for file in write {
-        let path = repo.path().join(file);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, "text\n").unwrap();
-    }
-    for folder in delete {
-        repo.git(&["rm", "-r", "--quiet", folder]);
-    }
-    repo.git(&["add", "--all"]);
-    let mut commit = vec!["commit", "--quiet"];
-    for paragraph in message {
-        commit.extend(["-m", paragraph]);
-    }
-    repo.git(&commit);
 }
 
 /// The workspace of the research, section 2: 4 lanes in 3 stacks, with the target `main`.

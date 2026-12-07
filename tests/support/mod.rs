@@ -356,6 +356,29 @@ fn open_terminal() -> (File, File) {
     unsafe { (File::from_raw_fd(terminal), File::from_raw_fd(output)) }
 }
 
+/// The trailer that GitButler adds to the message of a conflicted commit.
+pub const CONFLICT_TRAILER: &str =
+    "GitButler-Conflict: This is a GitButler-managed conflicted commit.";
+
+/// Writes the files `write`, deletes the folders `delete`, and commits all with the
+/// paragraphs of `message`.
+pub fn commit_files(repo: &Repo, write: &[&str], delete: &[&str], message: &[&str]) {
+    for file in write {
+        let path = repo.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "text\n").unwrap();
+    }
+    for folder in delete {
+        repo.git(&["rm", "-r", "--quiet", folder]);
+    }
+    repo.git(&["add", "--all"]);
+    let mut commit = vec!["commit", "--quiet"];
+    for paragraph in message {
+        commit.extend(["-m", paragraph]);
+    }
+    repo.git(&commit);
+}
+
 /// Keeps a repository around the test run, such as one that runs a hook, out of the tests.
 const OUTER_REPOSITORY: [&str; 4] = [
     "GIT_DIR",
