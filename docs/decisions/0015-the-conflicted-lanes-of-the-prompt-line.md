@@ -1,6 +1,6 @@
 # 15. The conflicted lanes of the prompt line
 
-- Status: accepted
+- Status: accepted, but the user chose the root tree check on 2026-12-07. It changed decisions 3 and 4.
 - Date: 2026-12-07
 
 ## Context
@@ -39,14 +39,16 @@ commit, and not the data that it read.
    fix, however many of its commits GitButler marked. A lane counts only its
    own commits, as in record 0009. So a conflicted commit of a lower lane
    does not count for the lane above it.
-3. **With `Summary`, rstat reads the message of each lane commit until the
-   first commit with the trailer `GitButler-Conflict`.** It reads no root
-   tree. Upper and lower case of the key make no difference, as in record
-   0009. A lane with no conflict reads every message.
+3. **With `Summary`, rstat reads the message of each lane commit.** It reads
+   the root tree only of a commit with the trailer `GitButler-Conflict`. It
+   stops at the first commit with the trailer and with an entry
+   `.auto-resolution` or `.conflict-*` in its root tree. This is the rule of
+   `Detail::Full` in record 0009. Upper and lower case of the key make no
+   difference. A lane with no conflict reads every message.
 4. **The model has the field `has_conflict` on each lane.** The renderer
-   reads only this field (decision 16 of the plan). With `Summary`, the
-   trailer alone sets it. With `Full`, it is true when `conflicted` is more
-   than 0, so it keeps the rule of record 0009.
+   reads only this field (decision 16 of the plan). It is true when a
+   lane commit counts as conflicted, by the rule of record 0009. With
+   `Full`, the same fact shows as `conflicted` more than 0.
 5. **The JSON does not change.** `has_conflict` does not show in the JSON
    with either detail. With `Full`, `conflicted` of each lane already gives
    the same fact. With `Summary`, the JSON adds nothing. `version` stays 1.
@@ -55,21 +57,24 @@ commit, and not the data that it read.
    Nerd Font icon would need a new measurement, and the line would then
    have two symbols for one idea.
 
-### Why the trailer alone is enough for the prompt line
+### Why the prompt line checks the root tree too
 
-GitButler writes the trailer on a commit that it makes conflicted, together
-with the conflict entries of the root tree. The root tree check stops one
-rare case: a commit with the trailer and no conflict entry. An example is a
-commit whose message a person copied from a conflicted commit. In that case,
-the prompt line shows `Ϟ1`, and `rstat status` shows `conflicted: 0` for the
-lane. A false `Ϟ1` costs one look at the workspace. A missed conflict costs
-a push of a broken lane.
+The first draft of this record used the trailer alone. GitButler writes the
+trailer on a commit that it makes conflicted, together with the conflict
+entries of the root tree. The root tree check stops one rare case: a commit
+with the trailer and no conflict entry. An example is a commit whose message
+a person copied from a conflicted commit. With the trailer alone, the prompt
+line shows `Ϟ1`, and `rstat status` shows `conflicted: 0` for the lane. A
+false `Ϟ1` costs one look at the workspace.
 
-The case against: the root tree check costs one read of a tree for each lane
-with the trailer. A workspace with no conflict has no such lane, so the check
-costs nothing there. In the bench, one read of a loose object took about 30
-microseconds. With the check, the prompt line and the JSON would always
-agree.
+The first draft argued for the trailer alone because of the cost. The root
+tree check reads one tree for each lane commit with the trailer. A workspace
+with no conflict has no such commit, so the check costs nothing there. In the
+bench, one read of a loose object took about 30 microseconds.
+
+The user chose the root tree check, so that the prompt line and the JSON
+always agree. The measurement below shows that the check costs nothing
+that the bench can see.
 
 ## Consequences
 
@@ -87,7 +92,19 @@ agree.
   each read. The workspace case has only loose objects.
 - A workspace with a conflict reads fewer messages, because each lane stops
   at its first conflicted commit.
-- With `Summary` and `Full`, `has_conflict` can differ for a commit that has
-  the trailer and no conflict entry in its root tree.
+- The root tree check adds no cost that the bench can see. The numbers are
+  calls of the release build, each binary in turn, with 300 rounds. The load
+  average was 12 to 14, shared with a cargo build of another agent. Before
+  is the trailer alone, and after is the trailer and the root tree:
+
+  | Case | Before | After |
+  |---|---|---|
+  | workspace case of `bench/speed.zsh` (115 lane commits, no conflict) | 14.13 ms | 14.12 ms |
+  | deltoids, read in place (no conflict) | 12.59 ms | 12.56 ms |
+
+  The times are medians. A workspace with no conflict has no lane commit
+  with the trailer, so it reads no extra tree. A commit with the trailer and
+  no conflict entry costs one more tree read. Then the check goes on to the
+  next commit.
 - A program that reads the model through the library can read
   `has_conflict` with either detail.
