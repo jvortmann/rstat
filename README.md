@@ -61,7 +61,7 @@ The target counts and the lane counts come from the remote-tracking refs, so the
 
 The workspace `↑N` counts commits, not content. It counts the lane commits that the remote branch of each lane does not have. A rebase, such as the one that `but pull` makes, gives each lane commit a new id. The remote branch then has none of them. So every commit of each rebased lane counts, until you push the lane again. A lane with no remote branch counts all its commits.
 
-A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group, before the target group. Decision record 0012 gives the rules.
+A count of zero does not show. The stack count is the exception, so a workspace with no lane shows `[⧉0]`. The change marks follow in a last group. A detached HEAD, such as during a rebase, shows first in its own group, before the target group. Decision records 0012, 0015 and 0016 give the rules.
 
 Options, also valid after `status`. Both have no effect on `status`, because it prints JSON:
 
@@ -284,7 +284,7 @@ Then run `mise install`.
 ## Limits
 
 - rstat detects a GitButler project and gives `workspace: "gitbutler"`. The JSON gives the stacks and their lanes, with their pull requests. With no target key in `.git/config`, the prompt line stays in the plain form, such as `[gitbutler/workspace][•]`.
-- The prompt line does not show conflicted commits. The JSON counts them for each lane in `conflicted`, and marks each listed commit.
+- The prompt line counts lanes, not commits: `ϞN` is the number of lanes with a conflicted commit. The JSON gives the conflicted commits of each lane as a count in `conflicted`. It marks each listed commit with `conflicted`.
 - `gix` cannot read a reftable repository.
 - A warm repository with many folders is slower than git with its untracked cache.
 
