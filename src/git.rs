@@ -4,6 +4,7 @@
 mod branches;
 mod history;
 
+use std::cell::OnceCell;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -29,6 +30,9 @@ pub enum Error {
 /// An open git repository.
 pub struct Repo {
     repo: gix::Repository,
+    /// The same repository with an object handle that never scans the pack folder again,
+    /// for the short ids. Decision record 0014 says why.
+    short_ids: OnceCell<gix::Repository>,
 }
 
 impl Repo {
@@ -37,9 +41,14 @@ impl Repo {
         if !dir.join(".git").exists() {
             return Ok(None);
         }
-        Ok(Some(Repo {
-            repo: gix::open(dir)?,
-        }))
+        Ok(Some(Repo::new(gix::open(dir)?)))
+    }
+
+    fn new(repo: gix::Repository) -> Repo {
+        Repo {
+            repo,
+            short_ids: OnceCell::new(),
+        }
     }
 
     /// The value of the config key `key`, such as `core.bare`, or `None` when it is not set.
@@ -172,9 +181,7 @@ impl Repo {
     /// The kinds of change in the files of the worktree and the index.
     pub fn changes(&self) -> Result<Changes, Error> {
         // The walk for untracked files runs beside the status, as in the status of `gix`.
-        let walk = Repo {
-            repo: self.repo.clone(),
-        };
+        let walk = Repo::new(self.repo.clone());
         std::thread::scope(|scope| {
             let untracked = scope.spawn(move || walk.untracked());
             let mut changes = Changes::default();
@@ -293,7 +300,16 @@ impl Repo {
 
     /// The short id of `id`, as `git rev-parse --short` gives it.
     fn short(&self, id: gix::ObjectId) -> Result<String, Error> {
-        Ok(id.attach(&self.repo).shorten()?.to_string())
+        let repo = self.short_ids.get_or_init(|| {
+            let mut repo = self.repo.clone();
+            repo.objects.refresh_never();
+            repo
+        });
+        match id.attach(repo).shorten() {
+            Ok(short) => Ok(short.to_string()),
+            // A pack from another process can be new. The default handle scans for it.
+            Err(_) => Ok(id.attach(&self.repo).shorten()?.to_string()),
+        }
     }
 
     /// The number of commits that `tip` reaches and `base` does not reach.

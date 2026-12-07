@@ -55,8 +55,8 @@ each stack and each remote branch.
    again. The other reads keep the default handle. It scans again when an
    object is missing. So it still finds a pack that git or `but` writes
    during the run. The short-id handle shares the store, so it sees each pack
-   that the default handle loaded. rstat gives a short id only for a commit
-   that a walk already found.
+   that the default handle loaded. When the short-id handle does not find
+   an object, rstat asks the default handle again.
 
    A rare race stays. A pack that git or `but` writes during the run can hold
    another object with the same prefix. The short id is then at least one
