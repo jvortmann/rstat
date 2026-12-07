@@ -6,7 +6,9 @@ use std::path::Path;
 
 use rusqlite::Connection;
 use serde_json::json;
-use support::{Repo, each_lane, failing_stub, json_of, lanes_with, rstat_in};
+use support::{
+    CONFLICT_TRAILER, Repo, commit_files, each_lane, failing_stub, json_of, lanes_with, rstat_in,
+};
 
 #[test]
 fn a_lane_with_a_pull_request_in_the_cache_of_gitbutler_reports_it() {
@@ -195,6 +197,29 @@ fn the_prompt_line_without_color_counts_the_pull_requests_with_no_color_code() {
         .assert()
         .success()
         .stdout("[⧓ ◎ main][⧉2 ⑂2 #1 ↑2]\n");
+}
+
+#[test]
+fn the_prompt_line_shows_the_conflicted_lanes_after_the_pull_requests() {
+    let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
+    repo.git(&["switch", "--quiet", "main"]);
+    let repo = repo.lane("lane-b", "b.txt");
+    commit_files(
+        &repo,
+        &[".conflict-side-0/b.txt"],
+        &[],
+        &["[conflict] b", CONFLICT_TRAILER],
+    );
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a", "lane-b"]);
+    cache(&repo, 0, &[Row::open(31, "lane-a")]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[⧓ ◎ main][⧉2 ⑂2 #1 Ϟ1 ↑3]\n");
 }
 
 #[test]

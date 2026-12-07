@@ -118,7 +118,8 @@ fn target_group(target: &Target, painter: &Painter) -> String {
     parts.join(&style.separator)
 }
 
-/// The counts of the stacks, the lanes, the pull requests and the commits to push.
+/// The counts of the stacks, the lanes, the pull requests, the conflicted lanes and the
+/// commits to push.
 fn stacks_group(stacks: &[Stack], painter: &Painter) -> String {
     let style = painter.style;
     let lanes = stacks.iter().flat_map(|stack| &stack.lanes);
@@ -129,6 +130,7 @@ fn stacks_group(stacks: &[Stack], painter: &Painter) -> String {
         .filter_map(|lane| lane.pr.as_ref())
         .filter(|pr| matches!(pr.state, PullRequestState::Open | PullRequestState::Draft))
         .count();
+    let conflicted = lanes.clone().filter(|lane| lane.has_conflict).count();
     // The stack count shows also as zero, so the group is never empty.
     let stack_count = format!("{}{}", style.symbols.stacks, stacks.len());
     let parts: Vec<String> = [painter.paint(&style.stacks, &stack_count)]
@@ -139,6 +141,7 @@ fn stacks_group(stacks: &[Stack], painter: &Painter) -> String {
             &style.symbols.pull_requests,
             pull_requests,
         ))
+        .chain(painter.count(&style.conflict, &style.symbols.conflict, conflicted))
         .chain(painter.count(&style.unpushed, &style.symbols.unpushed, unpushed))
         .collect();
     parts.join(&style.separator)

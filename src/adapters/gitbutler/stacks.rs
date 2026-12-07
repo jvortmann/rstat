@@ -141,11 +141,11 @@ fn lane(
     detail: Detail,
 ) -> Result<Lane, Error> {
     let commits = graph.commits_between(branch.tip, lower);
-    let (conflicted, listed) = match detail {
-        Detail::Summary => (None, None),
+    let (conflicted, listed, has_conflict) = match detail {
+        Detail::Summary => (None, None, has_conflict(repo, &commits)?),
         Detail::Full => {
             let (conflicted, listed) = listed_commits(repo, &commits)?;
-            (Some(conflicted), Some(listed))
+            (Some(conflicted), Some(listed), conflicted > 0)
         }
     };
     let unpushed = match remote {
@@ -162,6 +162,7 @@ fn lane(
         unpushed,
         remote: remote.map(|remote| remote.name.clone()),
         conflicted,
+        has_conflict,
         commits: listed,
         pr: None,
     })
@@ -185,6 +186,17 @@ fn listed_commits(repo: &Repo, commits: &[CommitId]) -> Result<(usize, Vec<Commi
         }
     }
     Ok((conflicted, listed))
+}
+
+/// Says whether a commit of `commits` has the trailer `GitButler-Conflict`. It stops at the
+/// first, and reads no root tree. Decision record 0015 says why.
+fn has_conflict(repo: &Repo, commits: &[CommitId]) -> Result<bool, Error> {
+    for commit in commits {
+        if repo.has_trailer(*commit, CONFLICT_TRAILER)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Says whether GitButler marked the commit as conflicted: the message has the trailer

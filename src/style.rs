@@ -43,6 +43,7 @@ pub struct Style {
 pub struct Symbols {
     pub ahead: String,
     pub behind: String,
+    /// The change flag of a conflict, and the mark of the lanes with a conflicted commit.
     pub conflict: String,
     pub deleted: String,
     pub untracked: String,
