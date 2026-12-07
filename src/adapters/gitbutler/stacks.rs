@@ -203,17 +203,22 @@ fn has_conflict(repo: &Repo, commits: &[CommitId]) -> Result<bool, Error> {
 /// `GitButler-Conflict`, and the root tree has an entry `.auto-resolution` or `.conflict-*`.
 /// It reads the root tree only for a message with the trailer.
 fn is_conflicted(repo: &Repo, commit: CommitId, facts: &CommitFacts) -> Result<bool, Error> {
-    let trailer = facts
-        .trailer_keys
-        .iter()
-        .any(|key| key.eq_ignore_ascii_case(CONFLICT_TRAILER));
-    if !trailer {
+    if !has_conflict_trailer(facts) {
         return Ok(false);
     }
     Ok(repo
         .root_entries(commit)?
         .iter()
         .any(|name| name == ".auto-resolution" || name.starts_with(".conflict-")))
+}
+
+/// Says whether the message has the trailer `GitButler-Conflict`. Upper and lower case of the
+/// key make no difference.
+fn has_conflict_trailer(facts: &CommitFacts) -> bool {
+    facts
+        .trailer_keys
+        .iter()
+        .any(|key| key.eq_ignore_ascii_case(CONFLICT_TRAILER))
 }
 
 /// The remote branch of the lane `name`: its upstream, else the first
