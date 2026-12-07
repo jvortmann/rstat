@@ -97,14 +97,16 @@ fn target_group(target: &Target, painter: &Painter) -> String {
     ];
     parts.extend(upstream_counts(&target.upstream, painter));
     if let Some(publish) = &target.publish {
-        // The name of the publish branch shows also when nothing waits.
-        let mut fast_forward = format!(
+        // The count follows the target, which holds the waiting commits. The arrow and the
+        // publish branch show also when nothing waits.
+        let mut fast_forward = String::new();
+        if publish.fast_forward > 0 {
+            fast_forward += &format!("{}{}", publish.fast_forward, style.separator);
+        }
+        fast_forward += &format!(
             "{}{}{}",
             style.symbols.fast_forward, style.separator, publish.branch
         );
-        if publish.fast_forward > 0 {
-            fast_forward += &format!("{}{}", style.separator, publish.fast_forward);
-        }
         parts.push(painter.paint(&style.fast_forward, &fast_forward));
         parts.extend(upstream_counts(&publish.upstream, painter));
         if let Some(not_in_target) = publish.not_in_target {

@@ -40,13 +40,13 @@ In a GitButler project, the line describes the workspace, as the GitButler app d
 
 ```console
 $ rstat --no-color
-[⧓ ◎ trunk → main 2 ↑1][⧉2 ⑂3 #1 ↑4][•]
+[⧓ ◎ trunk 2 → main ↑1][⧉2 ⑂3 #1 ↑4][•]
 ```
 
 The first group is the target. It starts with `⧓`, the mark of GitButler mode (blue). Then come `◎`, the mark of the target, and the target branch, in bold:
 
 - With an upstream: `↑N` commits to push (cyan) and `↓N` commits to pull (red), such as `[⧓ ◎ main ↑2 ↓1]`.
-- In the trunk flow, with no upstream: `→ main N`, the commits that wait for the fast-forward of `main` (cyan). Then `↑N` and `↓N` of `main` against its upstream, and `!N`, the commits of `main` that the target does not have (red).
+- In the trunk flow, with no upstream: `N → main`, the commits of the target that wait for the fast-forward of `main` (cyan). The arrow and `main` show also when `N` is 0. Then come `↑N` and `↓N` of `main` against its upstream, and `!N`, the commits of `main` that the target does not have (red).
 
 The second group is the workspace:
 
@@ -120,7 +120,7 @@ Detached HEAD:
 {"version":1,"vcs":"git","workspace":"plain","detached":{"at":"a0a2464"},"changes":{"conflict":false,"deleted":false,"untracked":false,"changed":false,"staged":false}}
 ```
 
-A GitButler workspace in the trunk flow, with one lane that has an open pull request. Its prompt line is `[⧓ ◎ trunk → main 2 ↑1][⧉1 ⑂1 #1 ↑1][•]`. rstat prints one line. Here `jq` formats it for reading:
+A GitButler workspace in the trunk flow, with one lane that has an open pull request. Its prompt line is `[⧓ ◎ trunk 2 → main ↑1][⧉1 ⑂1 #1 ↑1][•]`. rstat prints one line. Here `jq` formats it for reading:
 
 ```json
 {

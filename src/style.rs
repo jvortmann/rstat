@@ -54,7 +54,7 @@ pub struct Symbols {
     /// Comes before the name of the target branch.
     pub target: String,
     /// Comes before the publish branch of the trunk flow. The commits that wait for the
-    /// fast-forward of that branch follow it.
+    /// fast-forward of that branch come before this mark, after the target branch.
     pub fast_forward: String,
     /// The commits of the publish branch that the target does not have.
     pub not_in_target: String,
