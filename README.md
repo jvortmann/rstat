@@ -52,6 +52,7 @@ The second group is the workspace:
 
 - `⧉N` stacks and `⑂N` lanes (blue).
 - `#N` lanes with an open or a draft pull request (green). The count comes from the PR cache of GitButler. **Experimental**, see below.
+- `ϞN` lanes with a commit that GitButler marked as conflicted, such as after a `but pull` (red). The worktree can stay clean.
 - `↑N` lane commits that their remote branches do not have (cyan).
 
 **Experimental: pull requests.** The PR info is experimental, because rstat reads the internal cache of GitButler directly: the table `forge_reviews` in `.git/gitbutler/but.sqlite`. This is for speed, and rstat stays self-contained. The read takes under 1 ms, while a run of `but` costs about 35 ms and needs `but` installed. A future GitButler release can change that table. Then rstat shows no PR info, because its checks make the read fail soft, and nothing else breaks.
