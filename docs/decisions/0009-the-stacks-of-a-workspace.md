@@ -78,5 +78,6 @@ Plain git has all of these facts:
 
 - The prompt and the long form of later steps read the counts from the model.
 - A consumer reads `stacks` only when `workspace` is `gitbutler`.
-- The read makes a few walks of `target..HEAD` for each lane and each stack.
-  It starts no `but` process.
+- The read makes one walk of `target..HEAD`, and a second walk only for the
+  remote branches outside the workspace (record 0014). It starts no `but`
+  process.

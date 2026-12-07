@@ -4,7 +4,7 @@ use super::{Error, Repo};
 
 /// The id of a commit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct CommitId(gix::ObjectId);
+pub struct CommitId(pub(super) gix::ObjectId);
 
 /// A local branch and the commit at its tip.
 pub struct Branch {
@@ -113,23 +113,5 @@ impl Repo {
             branches.push(Branch { name, tip });
         }
         Ok(branches)
-    }
-
-    /// The commits that `tip` reaches and that none of `hidden` reaches, from the tip.
-    pub fn commits_between(
-        &self,
-        tip: CommitId,
-        hidden: &[CommitId],
-    ) -> Result<Vec<CommitId>, Error> {
-        let walk = self
-            .repo
-            .rev_walk([tip.0])
-            .with_hidden(hidden.iter().map(|id| id.0))
-            .all()?;
-        let mut commits = Vec::new();
-        for info in walk {
-            commits.push(CommitId(info?.id));
-        }
-        Ok(commits)
     }
 }

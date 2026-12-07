@@ -1,9 +1,9 @@
 //! The stacks of a GitButler workspace, with their lanes. Decision record 0009 gives the rules.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::{TARGET_KEY, WORKSPACE_BRANCHES};
-use crate::git::{Branch, CommitFacts, CommitId, Repo};
+use crate::git::{Branch, CommitFacts, CommitId, Graph, Repo};
 use crate::model::{Commit, Lane, Stack};
 use crate::{Detail, Error};
 
@@ -23,19 +23,37 @@ pub fn read(repo: &Repo, detail: Detail) -> Result<Option<Vec<Stack>>, Error> {
         return Ok(None);
     };
     let head = repo.head_commit()?;
-    let workspace: HashSet<CommitId> = repo.commits_between(head, &[target])?.into_iter().collect();
+    // One walk reads the workspace. The lanes and the stacks then come from it in memory.
+    let mut graph = repo.graph(&[head], &[target])?;
+    let workspace = graph.reach(head);
     let mut lanes = Vec::new();
     for branch in repo.local_branches()? {
         if !branch.name.starts_with(TECHNICAL_BRANCHES) && workspace.contains(&branch.tip) {
-            let reach = reach(repo, branch.tip, target)?;
+            let reach = graph.reach(branch.tip);
             lanes.push((branch, reach));
         }
+    }
+    let mut remotes = HashMap::new();
+    for (branch, _) in &lanes {
+        if let Some(remote) = remote_branch(repo, &branch.name)? {
+            remotes.insert(branch.name.clone(), remote);
+        }
+    }
+    // A remote branch outside the workspace, such as the one of a lane rebased after its
+    // push, needs a second walk. It reads only the commits that the workspace does not have.
+    let away: Vec<CommitId> = remotes
+        .values()
+        .map(|remote| remote.tip)
+        .filter(|tip| !graph.contains(*tip))
+        .collect();
+    if !away.is_empty() {
+        graph.extend(repo.graph(&away, &[target, head])?);
     }
     let mut stacks = Vec::new();
     let mut placed = HashSet::new();
     for tip in stack_tips(repo, head)? {
         if workspace.contains(&tip)
-            && let Some(stack) = stack(repo, tip, target, &lanes, &mut placed, detail)?
+            && let Some(stack) = stack(repo, &graph, tip, &lanes, &remotes, &mut placed, detail)?
         {
             stacks.push(stack);
         }
@@ -65,22 +83,19 @@ fn stack_tips(repo: &Repo, head: CommitId) -> Result<Vec<CommitId>, Error> {
     }
 }
 
-/// The commits that `tip` reaches and the target does not reach.
-fn reach(repo: &Repo, tip: CommitId, target: CommitId) -> Result<HashSet<CommitId>, Error> {
-    Ok(repo.commits_between(tip, &[target])?.into_iter().collect())
-}
-
 /// The stack whose top commit is `tip`, with each lane of `lanes` that `tip` reaches and
-/// that no earlier stack holds. It is `None` when it has no lane.
+/// that no earlier stack holds. It is `None` when it has no lane. `remotes` holds the remote
+/// branch of each lane that has one, by the name of the lane.
 fn stack(
     repo: &Repo,
+    graph: &Graph,
     tip: CommitId,
-    target: CommitId,
     lanes: &[(Branch, HashSet<CommitId>)],
+    remotes: &HashMap<String, Branch>,
     placed: &mut HashSet<String>,
     detail: Detail,
 ) -> Result<Option<Stack>, Error> {
-    let stack_reach = reach(repo, tip, target)?;
+    let stack_reach = graph.reach(tip);
     let mut stack: Vec<(&Branch, Vec<CommitId>)> = Vec::new();
     for (branch, branch_reach) in lanes {
         if stack_reach.contains(&branch.tip) && placed.insert(branch.name.clone()) {
@@ -96,7 +111,8 @@ fn stack(
     });
     let mut lanes = Vec::new();
     for (branch, lower) in stack {
-        lanes.push(lane(repo, branch, target, &lower, detail)?);
+        let remote = remotes.get(&branch.name);
+        lanes.push(lane(repo, graph, branch, &lower, remote, detail)?);
     }
     Ok(Some(Stack { lanes }))
 }
@@ -118,14 +134,13 @@ fn lower_tips(
 /// With `Detail::Summary`, it reads no message, root tree or short id of these commits.
 fn lane(
     repo: &Repo,
+    graph: &Graph,
     branch: &Branch,
-    target: CommitId,
     lower: &[CommitId],
+    remote: Option<&Branch>,
     detail: Detail,
 ) -> Result<Lane, Error> {
-    let mut hidden = vec![target];
-    hidden.extend(lower);
-    let commits = repo.commits_between(branch.tip, &hidden)?;
+    let commits = graph.commits_between(branch.tip, lower);
     let (conflicted, listed) = match detail {
         Detail::Summary => (None, None),
         Detail::Full => {
@@ -133,11 +148,11 @@ fn lane(
             (Some(conflicted), Some(listed))
         }
     };
-    let remote = remote_branch(repo, &branch.name)?;
-    let unpushed = match &remote {
+    let unpushed = match remote {
         Some(remote) => {
+            let mut hidden = lower.to_vec();
             hidden.push(remote.tip);
-            repo.commits_between(branch.tip, &hidden)?.len()
+            graph.commits_between(branch.tip, &hidden).len()
         }
         None => commits.len(),
     };
@@ -145,7 +160,7 @@ fn lane(
         name: branch.name.clone(),
         count: commits.len(),
         unpushed,
-        remote: remote.map(|remote| remote.name),
+        remote: remote.map(|remote| remote.name.clone()),
         conflicted,
         commits: listed,
         pr: None,

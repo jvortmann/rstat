@@ -2,6 +2,7 @@
 //! It only reads, and it never writes the index.
 
 mod branches;
+mod graph;
 mod history;
 
 use std::cell::OnceCell;
@@ -16,6 +17,7 @@ use gix::status::{Item, UntrackedFiles, index_worktree};
 
 use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream};
 
+pub use graph::Graph;
 pub use history::{Branch, CommitFacts, CommitId};
 
 /// An error that stops a read of the repository.

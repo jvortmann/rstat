@@ -210,6 +210,52 @@ fn a_lane_with_no_upstream_compares_with_the_remote_branch_of_its_name_on_the_fi
 }
 
 #[test]
+fn a_lane_rebased_after_its_push_counts_the_commits_that_its_remote_branch_lacks() {
+    let repo = Repo::init("main")
+        .commit("README")
+        .lane("lane-a", "a1.txt")
+        .commit("a2.txt");
+    repo.git(&["remote", "add", "origin", "/nonexistent"]);
+    repo.git(&["update-ref", "refs/remotes/origin/lane-a", "lane-a"]);
+    repo.git(&["commit", "--quiet", "--amend", "--message", "a2 again"]);
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    assert_eq!(
+        lanes_with(&stacks_of(repo.path()), &["count", "unpushed", "remote"]),
+        json!([[[2, 1, "origin/lane-a"]]])
+    );
+}
+
+#[test]
+fn a_lane_with_a_merge_lists_its_commits_breadth_first_from_the_tip() {
+    let repo = Repo::init("main")
+        .commit("README")
+        .lane("lane-a", "a1.txt")
+        .lane("side", "s1.txt");
+    repo.git(&["switch", "--quiet", "lane-a"]);
+    let repo = repo.commit("a2.txt");
+    repo.git(&[
+        "merge",
+        "--quiet",
+        "--no-ff",
+        "--message",
+        "Merge side",
+        "side",
+    ]);
+    repo.git(&["branch", "--quiet", "--delete", "side"]);
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    assert_eq!(
+        commits_with(&stacks_of(repo.path()), &["title"]),
+        json!([[[["Merge side"], ["a2.txt"], ["s1.txt"], ["a1.txt"]]]])
+    );
+}
+
+#[test]
 fn the_prompt_line_of_a_workspace_counts_its_stacks_lanes_and_commits_to_push() {
     let repo = four_lanes_in_three_stacks();
 
