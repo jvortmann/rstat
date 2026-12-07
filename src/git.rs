@@ -94,7 +94,7 @@ impl Repo {
     /// `wt_status_get_detached_from` in `wt-status.c` of git.
     pub fn detached(&self) -> Result<Detached, Error> {
         let Some((target, commit)) = self.last_checkout()? else {
-            return Ok(Detached::At(self.repo.head_id()?.shorten()?.to_string()));
+            return Ok(Detached::At(self.short(self.repo.head_id()?.detach())?));
         };
         let name = self.checkout_name(&target, commit)?;
         if self.repo.head_id()? == commit {
@@ -270,7 +270,7 @@ impl Repo {
                 .unwrap_or(&name);
             return Ok(short.to_string());
         }
-        Ok(self.repo.find_object(commit)?.id().shorten()?.to_string())
+        self.short(self.repo.find_object(commit)?.id)
     }
 
     /// The branch or the commit in a state file of git, such as `head-name`. A branch
@@ -285,11 +285,15 @@ impl Repo {
             return Ok(None);
         }
         if let Ok(id) = gix::ObjectId::from_hex(text.as_bytes()) {
-            let short = id.attach(&self.repo).shorten()?;
-            return Ok(Some(Start::Commit(short.to_string())));
+            return Ok(Some(Start::Commit(self.short(id)?)));
         }
         let branch = text.strip_prefix("refs/heads/").unwrap_or(text);
         Ok(Some(Start::Branch(branch.to_string())))
+    }
+
+    /// The short id of `id`, as `git rev-parse --short` gives it.
+    fn short(&self, id: gix::ObjectId) -> Result<String, Error> {
+        Ok(id.attach(&self.repo).shorten()?.to_string())
     }
 
     /// The number of commits that `tip` reaches and `base` does not reach.

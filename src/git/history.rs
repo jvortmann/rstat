@@ -1,7 +1,5 @@
 //! Reads of the commit graph: the local branches, the parents of a commit and walks.
 
-use gix::prelude::ObjectIdExt;
-
 use super::{Error, Repo};
 
 /// The id of a commit.
@@ -51,7 +49,7 @@ impl Repo {
 
     /// The short id of `commit`, as `git rev-parse --short` gives it.
     pub fn short_id(&self, commit: CommitId) -> Result<String, Error> {
-        Ok(commit.0.attach(&self.repo).shorten()?.to_string())
+        self.short(commit.0)
     }
 
     /// The upstream of the local branch `name`, from `branch.<name>.remote` and
