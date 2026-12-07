@@ -20,6 +20,12 @@ use crate::model::{Changes, Detached, Operation, OperationKind, Start, Upstream}
 pub use graph::Graph;
 pub use history::{Branch, CommitFacts, CommitId};
 
+/// The memory limit of the gix cache for decoded objects. rstat reads some commits more than
+/// once, in the trailer check and in the ahead/behind and target counts. The cache saves the
+/// second decode. A non-zero user value in `gitoxide.objects.cacheLimit` or
+/// `GIX_OBJECT_CACHE_MEMORY` wins.
+const OBJECT_CACHE_BYTES: usize = 1024 * 1024;
+
 /// An error that stops a read of the repository.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -43,7 +49,9 @@ impl Repo {
         if !dir.join(".git").exists() {
             return Ok(None);
         }
-        Ok(Some(Repo::new(gix::open(dir)?)))
+        let mut repo = gix::open(dir)?;
+        repo.object_cache_size_if_unset(OBJECT_CACHE_BYTES);
+        Ok(Some(Repo::new(repo)))
     }
 
     fn new(repo: gix::Repository) -> Repo {
