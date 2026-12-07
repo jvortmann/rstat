@@ -103,15 +103,11 @@ clone_case() {
 # 3,000 folders in 300 parent folders. main is 2 ahead and 1 behind its
 # upstream, from refs only. One file is changed and one is untracked.
 large_case() {
-  local dir=$work/large-$files i d
+  local dir=$work/large-$files
   print -u2 "speed: generate $files files"
   zf_mkdir $dir
   git init -q -b main $dir
-  for i in {0..$((files - 1))}; do
-    d=$dir/d$((i / 100))/e$(((i / 10) % 10))
-    (( i % 10 )) || zf_mkdir -p $d
-    print "file $i" > $d/f$i.txt
-  done
+  write_files $dir $files
   g $dir add -A
   g $dir commit -q -m base
   local up
@@ -124,6 +120,17 @@ large_case() {
   print changed > $dir/d0/e0/f0.txt
   print new > $dir/d0/e1/new.txt
   print $dir
+}
+
+# Writes COUNT small files in DIR, 10 for each folder and 10 folders for each
+# parent folder.
+write_files() {
+  local dir=$1 count=$2 i d
+  for i in {0..$((count - 1))}; do
+    d=$dir/d$((i / 100))/e$(((i / 10) % 10))
+    (( i % 10 )) || zf_mkdir -p $d
+    print "file $i" > $d/f$i.txt
+  done
 }
 
 # A rebase of side onto main that stops on a conflict.
