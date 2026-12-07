@@ -131,7 +131,8 @@ fn lower_tips(
 }
 
 /// The lane of `branch`, with the commits that the target and the lanes below do not have.
-/// With `Detail::Summary`, it reads no message, root tree or short id of these commits.
+/// With `Detail::Summary`, it reads no short id of these commits, and it stops reading messages
+/// at the first conflicted commit. The counts still cover every commit.
 fn lane(
     repo: &Repo,
     graph: &Graph,
@@ -188,11 +189,12 @@ fn listed_commits(repo: &Repo, commits: &[CommitId]) -> Result<(usize, Vec<Commi
     Ok((conflicted, listed))
 }
 
-/// Says whether a commit of `commits` has the trailer `GitButler-Conflict`. It stops at the
-/// first, and reads no root tree. Decision record 0015 says why.
+/// Says whether a commit of `commits` counts as conflicted, by the rule of `is_conflicted`. It
+/// reads the root tree only for a commit with the trailer, and stops at the first conflicted
+/// commit. Decision record 0015 says why.
 fn has_conflict(repo: &Repo, commits: &[CommitId]) -> Result<bool, Error> {
     for commit in commits {
-        if has_conflict_trailer(&repo.commit_facts(*commit)?) {
+        if is_conflicted(repo, *commit, &repo.commit_facts(*commit)?)? {
             return Ok(true);
         }
     }

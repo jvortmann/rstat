@@ -163,9 +163,8 @@ pub struct Lane {
     /// The commits of `count` that GitButler marked as conflicted. Absent with `Detail::Summary`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conflicted: Option<usize>,
-    /// A commit of `count` has the conflict marks of GitButler. With `Detail::Summary`, the
-    /// trailer alone sets it. With `Detail::Full`, it is true when `conflicted` is more than
-    /// 0. The JSON does not show it.
+    /// A commit of `count` has the conflict marks of GitButler. With both details, it is true
+    /// when a commit counts as conflicted, by the rule of record 0009. The JSON does not show it.
     #[serde(skip)]
     pub has_conflict: bool,
     /// The newest of those commits, newest first. Decision record 0009 gives the limit.

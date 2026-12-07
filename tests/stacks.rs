@@ -297,7 +297,7 @@ fn the_prompt_line_of_a_workspace_counts_the_lanes_with_a_conflicted_commit() {
 }
 
 #[test]
-fn the_prompt_line_of_a_workspace_flags_a_lane_by_the_conflict_trailer_alone() {
+fn the_prompt_line_of_a_workspace_does_not_flag_a_lane_by_the_conflict_trailer_alone() {
     let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
     commit_files(
         &repo,
@@ -313,7 +313,33 @@ fn the_prompt_line_of_a_workspace_flags_a_lane_by_the_conflict_trailer_alone() {
         .arg("--no-color")
         .assert()
         .success()
-        .stdout("[⧓ ◎ main][⧉1 ⑂1 Ϟ1 ↑2]\n");
+        .stdout("[⧓ ◎ main][⧉1 ⑂1 ↑2]\n");
+}
+
+#[test]
+fn the_prompt_line_of_a_workspace_looks_past_a_commit_with_the_trailer_alone() {
+    let repo = Repo::init("main").commit("README").lane("lane-a", "a.txt");
+    commit_files(
+        &repo,
+        &[".conflict-side-0/a.txt"],
+        &[],
+        &["[conflict] a", CONFLICT_TRAILER],
+    );
+    commit_files(
+        &repo,
+        &["f.txt"],
+        &[".conflict-side-0"],
+        &["[conflict] trailer only", CONFLICT_TRAILER],
+    );
+    let repo = repo
+        .gitbutler_project("refs/heads/main")
+        .gitbutler_workspace("gitbutler/workspace", &["lane-a"]);
+
+    rstat_in(repo.path())
+        .arg("--no-color")
+        .assert()
+        .success()
+        .stdout("[⧓ ◎ main][⧉1 ⑂1 Ϟ1 ↑3]\n");
 }
 
 #[test]
