@@ -6,7 +6,7 @@ rstat shows the state of the repository in the current folder.
 
 rstat is one Rust binary with two outputs. Bare `rstat` prints a prompt line for the shell. `rstat status` prints JSON for programs.
 
-Crate 0.2.2 holds version 1, for plain git, and version 2, for GitButler projects. It also adds `ϞN` for conflicted lanes, `N → main` in the trunk flow, and a 1 MiB cache of decoded git objects. The crate version is not the `version` field of the JSON schema. rstat reads plain git with `gix`, a git implementation in Rust. It never starts a `git` process. It never writes to the repository, so it does not touch the index and does not fetch.
+Crate 0.2.2 holds version 1, for plain git, and version 2, for GitButler projects. [CHANGELOG.md](CHANGELOG.md) lists the changes of each release. The crate version is not the `version` field of the JSON schema. rstat reads plain git with `gix`, a git implementation in Rust. It never starts a `git` process. It never writes to the repository, so it does not touch the index and does not fetch.
 
 With `--shell zsh` and `TERM=xterm-256color`, the prompt line matches, byte for byte, the output of the zsh prompt function that rstat replaces. The records in `docs/decisions/` (0003, 0004 and 0006) list the cases that differ.
 
