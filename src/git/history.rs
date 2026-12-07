@@ -40,17 +40,6 @@ impl Repo {
         })
     }
 
-    /// Says whether the message of `commit` has a trailer with the key `key`. Upper and
-    /// lower case make no difference.
-    pub fn has_trailer(&self, commit: CommitId, key: &str) -> Result<bool, Error> {
-        let commit = self.repo.find_commit(commit.0)?;
-        let message = commit.message()?;
-        Ok(message.body().is_some_and(|body| {
-            body.trailers()
-                .any(|trailer| trailer.token.eq_ignore_ascii_case(key.as_bytes()))
-        }))
-    }
-
     /// The names of the entries in the root tree of `commit`.
     pub fn root_entries(&self, commit: CommitId) -> Result<Vec<String>, Error> {
         let commit = self.repo.find_commit(commit.0)?;

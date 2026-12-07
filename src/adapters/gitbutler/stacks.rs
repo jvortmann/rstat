@@ -192,7 +192,7 @@ fn listed_commits(repo: &Repo, commits: &[CommitId]) -> Result<(usize, Vec<Commi
 /// first, and reads no root tree. Decision record 0015 says why.
 fn has_conflict(repo: &Repo, commits: &[CommitId]) -> Result<bool, Error> {
     for commit in commits {
-        if repo.has_trailer(*commit, CONFLICT_TRAILER)? {
+        if has_conflict_trailer(&repo.commit_facts(*commit)?) {
             return Ok(true);
         }
     }
