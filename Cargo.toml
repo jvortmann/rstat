@@ -16,6 +16,10 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 thiserror = "2.0.21"
 
+# The setting publish = false makes dist skip the package, so this table makes dist release the binary.
+[package.metadata.dist]
+dist = true
+
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2.191"
 
@@ -31,3 +35,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The profile that 'dist' will build with. It keeps the lto of the release build. Record 0014.
+[profile.dist]
+inherits = "release"
