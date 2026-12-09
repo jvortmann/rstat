@@ -1,0 +1,290 @@
+# Releases a tag that already exists, such as a tag from before release.yml.
+#
+# A tag push runs release.yml, which dist generates. This workflow is for the
+# tags whose commit holds no dist config. It checks out the tag and adds the dist
+# config of this commit with .github/scripts/dist-overlay.sh. Then it runs the
+# same dist steps as release.yml. The release notes come from the message of the
+# annotated tag. They omit the subject, which is the first paragraph of the message.
+#
+# Run it with: gh workflow run release-tag.yml -f tag=0.1.0
+#
+# It stops when the tag already has a release. To release the tag again, delete
+# that release first.
+
+name: Release an existing tag
+permissions:
+  "contents": "write"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        # GitHub lists no tags in the form, so the input is text.
+        description: "The annotated tag to release, such as 0.1.0"
+        required: true
+        type: string
+
+# One group for all tags, so that two runs cannot both mark their release as latest.
+# GitHub keeps one waiting run and cancels the others, so run one tag at a time.
+concurrency:
+  group: release-tag
+
+env:
+  TAG: ${{ inputs.tag }}
+  # The commit of this workflow run, which holds the dist config.
+  CONFIG_REF: ${{ github.sha }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  plan:
+    runs-on: "ubuntu-22.04"
+    outputs:
+      val: ${{ steps.plan.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive
+      - name: Check the tag
+        shell: bash
+        run: |
+          if [[ ! $TAG =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The tag '$TAG' is not a version, such as 0.1.0."
+            exit 1
+          fi
+          if [[ $(git cat-file -t "refs/tags/$TAG") != tag ]]; then
+            echo "::error::The tag $TAG is not an annotated tag, so it holds no release notes."
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::The tag $TAG already has a release. Delete that release to make it again."
+            exit 1
+          fi
+      - name: Add the dist config
+        shell: bash
+        run: |
+          git show "$CONFIG_REF:.github/scripts/dist-overlay.sh" >"$RUNNER_TEMP/dist-overlay.sh"
+          bash "$RUNNER_TEMP/dist-overlay.sh" "$CONFIG_REF"
+      - name: Install dist
+        shell: bash
+        run: "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/cargo-dist/releases/download/v0.31.0/cargo-dist-installer.sh | sh"
+      - name: Cache dist
+        uses: actions/upload-artifact@v6
+        with:
+          name: cargo-dist-cache
+          path: ~/.cargo/bin/dist
+      - id: plan
+        shell: bash
+        run: |
+          dist host --steps=create --tag="$TAG" --output-format=json > plan-dist-manifest.json
+          echo "dist ran successfully"
+          cat plan-dist-manifest.json
+          echo "manifest=$(jq -c "." plan-dist-manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: "Upload dist-manifest.json"
+        uses: actions/upload-artifact@v6
+        with:
+          name: artifacts-plan-dist-manifest
+          path: plan-dist-manifest.json
+
+  build-local-artifacts:
+    name: build-local-artifacts (${{ join(matrix.targets, ', ') }})
+    needs:
+      - plan
+    if: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix.include != null }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.val).ci.github.artifacts_matrix }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container && matrix.container.image || null }}
+    env:
+      BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json
+    steps:
+      - name: enable windows longpaths
+        run: |
+          git config --global core.longpaths true
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive
+      - name: Add the dist config
+        shell: bash
+        run: |
+          git show "$CONFIG_REF:.github/scripts/dist-overlay.sh" >"$RUNNER_TEMP/dist-overlay.sh"
+          bash "$RUNNER_TEMP/dist-overlay.sh" "$CONFIG_REF"
+      - name: Install Rust non-interactively if not already installed
+        if: ${{ matrix.container }}
+        run: |
+          if ! command -v cargo > /dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Install dist
+        run: ${{ matrix.install_dist.run }}
+      - name: Fetch local artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: artifacts-*
+          path: target/distrib/
+          merge-multiple: true
+      - name: Install dependencies
+        run: |
+          ${{ matrix.packages_install }}
+      - name: Build artifacts
+        shell: bash
+        run: |
+          dist build --tag="$TAG" --print=linkage --output-format=json ${{ matrix.dist_args }} > dist-manifest.json
+          echo "dist ran successfully"
+      - id: cargo-dist
+        name: Post-build
+        shell: bash
+        run: |
+          echo "paths<<EOF" >> "$GITHUB_OUTPUT"
+          dist print-upload-files-from-manifest --manifest dist-manifest.json >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+          cp dist-manifest.json "$BUILD_MANIFEST_NAME"
+      - name: "Upload artifacts"
+        uses: actions/upload-artifact@v6
+        with:
+          name: artifacts-build-local-${{ join(matrix.targets, '_') }}
+          path: |
+            ${{ steps.cargo-dist.outputs.paths }}
+            ${{ env.BUILD_MANIFEST_NAME }}
+
+  build-global-artifacts:
+    needs:
+      - plan
+      - build-local-artifacts
+    runs-on: "ubuntu-22.04"
+    env:
+      BUILD_MANIFEST_NAME: target/distrib/global-dist-manifest.json
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive
+      - name: Add the dist config
+        shell: bash
+        run: |
+          git show "$CONFIG_REF:.github/scripts/dist-overlay.sh" >"$RUNNER_TEMP/dist-overlay.sh"
+          bash "$RUNNER_TEMP/dist-overlay.sh" "$CONFIG_REF"
+      - name: Install cached dist
+        uses: actions/download-artifact@v7
+        with:
+          name: cargo-dist-cache
+          path: ~/.cargo/bin/
+      - run: chmod +x ~/.cargo/bin/dist
+      - name: Fetch local artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: artifacts-*
+          path: target/distrib/
+          merge-multiple: true
+      - id: cargo-dist
+        shell: bash
+        run: |
+          dist build --tag="$TAG" --output-format=json "--artifacts=global" > dist-manifest.json
+          echo "dist ran successfully"
+
+          echo "paths<<EOF" >> "$GITHUB_OUTPUT"
+          jq --raw-output ".upload_files[]" dist-manifest.json >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
+          cp dist-manifest.json "$BUILD_MANIFEST_NAME"
+      - name: "Upload artifacts"
+        uses: actions/upload-artifact@v6
+        with:
+          name: artifacts-build-global
+          path: |
+            ${{ steps.cargo-dist.outputs.paths }}
+            ${{ env.BUILD_MANIFEST_NAME }}
+
+  host:
+    needs:
+      - plan
+      - build-local-artifacts
+      - build-global-artifacts
+    if: ${{ always() && needs.plan.result == 'success' && (needs.build-global-artifacts.result == 'skipped' || needs.build-global-artifacts.result == 'success') && (needs.build-local-artifacts.result == 'skipped' || needs.build-local-artifacts.result == 'success') }}
+    runs-on: "ubuntu-22.04"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive
+      - name: Add the dist config
+        shell: bash
+        run: |
+          git show "$CONFIG_REF:.github/scripts/dist-overlay.sh" >"$RUNNER_TEMP/dist-overlay.sh"
+          bash "$RUNNER_TEMP/dist-overlay.sh" "$CONFIG_REF"
+      - name: Install cached dist
+        uses: actions/download-artifact@v7
+        with:
+          name: cargo-dist-cache
+          path: ~/.cargo/bin/
+      - run: chmod +x ~/.cargo/bin/dist
+      - name: Fetch artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: artifacts-*
+          path: target/distrib/
+          merge-multiple: true
+      - id: host
+        shell: bash
+        run: |
+          dist host --tag="$TAG" --steps=upload --steps=release --output-format=json > dist-manifest.json
+          echo "artifacts uploaded and released successfully"
+          cat dist-manifest.json
+          echo "manifest=$(jq -c "." dist-manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: "Upload dist-manifest.json"
+        uses: actions/upload-artifact@v6
+        with:
+          name: artifacts-dist-manifest
+          path: dist-manifest.json
+      - name: "Download GitHub Artifacts"
+        uses: actions/download-artifact@v7
+        with:
+          pattern: artifacts-*
+          path: artifacts
+          merge-multiple: true
+      - name: Cleanup
+        run: |
+          rm -f artifacts/*-dist-manifest.json
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          PRERELEASE: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease }}"
+          DOWNLOAD_BODY: "${{ fromJson(steps.host.outputs.manifest).announcement_github_body }}"
+        run: |
+          # The title and the notes take the form that release.yml gives from CHANGELOG.md.
+          date=$(git for-each-ref --format='%(taggerdate:short)' "refs/tags/$TAG")
+          {
+            echo "## Release Notes"
+            echo
+            git for-each-ref --format='%(contents:body)' "refs/tags/$TAG"
+            echo "$DOWNLOAD_BODY"
+          } > "$RUNNER_TEMP/notes.txt"
+
+          # GitHub marks the newest release as latest, so an old tag must not take the mark.
+          newest=$({
+            gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName'
+            echo "$TAG"
+          } | sort -V | tail -1)
+          latest=false
+          if [[ $PRERELEASE != true && $newest == "$TAG" ]]; then
+            latest=true
+          fi
+          prerelease_flag=()
+          if [[ $PRERELEASE == true ]]; then
+            prerelease_flag=(--prerelease)
+          fi
+
+          gh release create "$TAG" --verify-tag "${prerelease_flag[@]}" --latest="$latest" \
+            --title "$TAG - $date" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
